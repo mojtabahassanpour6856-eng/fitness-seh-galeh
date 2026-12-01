@@ -447,6 +447,47 @@ try {
   const escaped = await page.evaluate(() => window.TopGenesisSimpleAnalysis({weight_kg:{value:"<img src=x>",status:"needs_coach_review"}}));
   assert.doesNotMatch(escaped,/<img src=x>/,"Extracted text must be HTML-escaped.");
 
+  // A report without any original scan page must never become deliverable,
+  // even when all manual quality fields and coach notes are completed.
+  const noScanDoc = await PDFDocument.create();
+  const noScanFont = await noScanDoc.embedFont(StandardFonts.Helvetica);
+  const noScanPdfPage = noScanDoc.addPage([612, 792]);
+  noScanPdfPage.drawText(
+    "Height & Weight 161 cm & 57 kg Body Fat 24.5% BMI 22.0 Waist-to-Hip Ratio 0.734 This summary intentionally contains no original body scan image and no scan-view labels. It must not be approved for student delivery.",
+    { x: 40, y: 700, size: 10, font: noScanFont, color: rgb(0, 0, 0), maxWidth: 530, lineHeight: 16 }
+  );
+  const noScanPdfBytes = await noScanDoc.save();
+  const noScanBrowserPage = await browser.newPage();
+  noScanBrowserPage.on("pageerror", error => pageErrors.push(error.message));
+  await noScanBrowserPage.goto(`http://127.0.0.1:${address.port}/top-genesis-pdf-test.html`);
+  await noScanBrowserPage.locator("#pdfFile").setInputFiles({
+    name: "synthetic-no-scan-fixture.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(noScanPdfBytes)
+  });
+  await noScanBrowserPage.locator("#run").click();
+  await noScanBrowserPage.waitForFunction(() => {
+    const text = document.querySelector("#status")?.textContent || "";
+    return text.includes("استخراج تمام شد") || text.startsWith("خطا:");
+  }, null, { timeout: 60000 });
+  assert.match(await noScanBrowserPage.locator("#status").innerText(), /استخراج تمام شد/);
+  assert.match(await noScanBrowserPage.locator("#result").innerText(), /صفحه تصویری قابل‌شناسایی از اسکن در PDF پیدا نشد/);
+  assert.equal(await noScanBrowserPage.locator(".scan-figure img").count(), 0,
+    "A PDF without an original scan image must not receive a generated or substituted scan visual.");
+  await noScanBrowserPage.locator("[data-review]").evaluateAll(items => items.forEach(item => {
+    item.value = "ok";
+    item.dispatchEvent(new Event("change", { bubbles: true }));
+  }));
+  await noScanBrowserPage.locator("#trainingNotes").fill("پیشنهاد تمرینی پس از بررسی مربی.");
+  await noScanBrowserPage.locator("#nutritionNotes").fill("پیشنهاد تغذیه‌ای پس از بررسی مربی.");
+  assert.equal(await noScanBrowserPage.locator("#coachApprove").isDisabled(), true,
+    "Coach approval must remain disabled when the PDF has no original scan page.");
+  assert.equal(await noScanBrowserPage.locator("#pngReport").isDisabled(), true,
+    "PNG delivery must remain locked when no original scan page was detected.");
+  assert.equal(await noScanBrowserPage.locator("#shareReport").isDisabled(), true,
+    "Sharing must remain locked when no original scan page was detected.");
+  await noScanBrowserPage.close();
+
   assert.deepEqual(pageErrors, [], `Browser page errors: ${pageErrors.join("; ")}`);
 
   // Verify the real production app shell contains the integration anchor and loader.
