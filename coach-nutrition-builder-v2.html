@@ -93,7 +93,7 @@ td input,td select{width:100%;min-width:0;border:1px solid #e5dcc8;border-radius
  </div>
 </section>
 <div class="target-grid" id="autoTargets"><div class="target-caption"><strong>🎯 اهداف روزانه برنامه</strong><br><span id="targetSource">با انتخاب شاگرد، در صورت وجود اطلاعات کافی به‌صورت خودکار محاسبه می‌شوند؛ امکان ویرایش دستی وجود دارد.</span></div><label>کالری روزانه<input id="targetCaloriesInput" type="number" min="0" step="1" inputmode="numeric"></label><label>پروتئین هدف (گرم)<input id="targetProteinInput" type="number" min="0" step="1" inputmode="numeric"></label><label>کربوهیدرات هدف (گرم)<input id="targetCarbsInput" type="number" min="0" step="1" inputmode="numeric"></label><label>چربی هدف (گرم)<input id="targetFatInput" type="number" min="0" step="1" inputmode="numeric"></label></div>
-<div class="top-actions"><button class="save-all" id="saveAllBtn" onclick="saveAll()">💾 ثبت تمام برنامه غذایی در پرونده شاگرد</button><button class="save-all" style="background:#75633e" onclick="toggleStudentPreview()">👤 پیش‌نمایش شاگرد</button></div><div id="studentPreview" class="summary" style="display:none"></div>
+<div class="top-actions"><button type="button" class="save-all" id="saveAllBtn" style="position:relative;z-index:5;pointer-events:auto;touch-action:manipulation">💾 ثبت تمام برنامه غذایی در پرونده شاگرد</button><button class="save-all" style="background:#75633e" onclick="toggleStudentPreview()">👤 پیش‌نمایش شاگرد</button></div><div id="studentPreview" class="summary" style="display:none"></div>
 <div class="summary" id="daySummary">جمع گزینه‌های انتخاب‌شده نمایش داده می‌شود؛ گزینه‌های جایگزین با هم جمع نمی‌شوند.</div>
 <div class="section-title">وعده‌های برنامه غذایی</div><div id="meals"></div>
 <div class="footer-note">ذخیره به پرونده شاگرد انجام می‌شود؛ نسخه قبلی برنامه برای حفظ سابقه باقی می‌ماند.</div>
@@ -687,5 +687,15 @@ async function saveAllToTrainee(){
  finally{builderBusy=false;btn.disabled=false;btn.textContent='💾 ثبت تمام برنامه غذایی در پرونده شاگرد'}
 }
 loadBuilderContext();
+(function bindNutritionSaveButton(){
+ const button=document.getElementById('saveAllBtn');
+ if(!button||button.dataset.saveClickBound==='1')return;
+ button.dataset.saveClickBound='1';
+ button.addEventListener('click',function(event){
+  event.preventDefault();
+  event.stopPropagation();
+  saveAllToTrainee();
+ },{capture:true});
+})();
 </script>
 </body></html>
