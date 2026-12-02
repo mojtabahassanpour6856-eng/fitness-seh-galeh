@@ -142,21 +142,21 @@ function nutritionTemplateHasFood(plan){
    without dropping or merging any food/recipe content. */
 function normalizeNutritionTemplateState(source){
  if(!Array.isArray(source)||source.length!==8)throw new Error('قالب باید دقیقاً ۸ وعده داشته باشد.');
- const cleanName=value=>String(value||'').normalize('NFC').replace(/[\\s\\u200c\\u200f]/g,'');
+ const cleanName=value=>String(value||'').normalize('NFC').replace(/[\\s\\u200c\\u200f]/g,'').replace(/[ي]/g,'ی').replace(/[ك]/g,'ک');
  const canonical=[
   {name:'صبحانه',aliases:['صبحانه']},
-  {name:'میان‌وعده صبح',aliases:['میان‌وعدهصبح','میان‌وعدهاول','میان‌وعدهاولصبح']},
+  {name:'میان‌وعده صبح',aliases:['میان‌وعده صبح','میان وعده صبح','میان‌وعده‌صبح','میان وعده اول','میان‌وعده اول','میان‌وعده اول صبح']},
   {name:'ناهار',aliases:['ناهار']},
-  {name:'میان‌وعده عصر',aliases:['میان‌وعدهعصر','میان‌وعدهدوم','میان‌وعدهدومعصر']},
+  {name:'میان‌وعده عصر',aliases:['میان‌وعده عصر','میان وعده عصر','میان‌وعده‌عصر','میان وعده دوم','میان‌وعده دوم','میان‌وعده دوم عصر']},
   {name:'شام',aliases:['شام']},
-  {name:'قبل خواب',aliases:['قبلخواب']},
-  {name:'قبل تمرین',aliases:['قبلتمرین']},
-  {name:'بعد تمرین',aliases:['بعدتمرین']}
- ];
+  {name:'قبل خواب',aliases:['قبل خواب','قبل‌خواب']},
+  {name:'قبل تمرین',aliases:['قبل تمرین','قبل‌تمرین']},
+  {name:'بعد تمرین',aliases:['بعد تمرین','بعد‌تمرین']}
+ ].map(item=>({...item,key:cleanName(item.name),aliasKeys:item.aliases.map(cleanName)}));
  const keyed=new Map();
  source.forEach((meal,index)=>{
   const key=cleanName(meal?.name);
-  const match=canonical.find(item=>item.aliases.includes(key));
+  const match=canonical.find(item=>item.key===key||item.aliasKeys.includes(key));
   if(!match)throw new Error('نام وعده «'+(meal?.name||index+1)+'» قابل تشخیص نیست؛ برای جلوگیری از جابه‌جایی ثبت متوقف شد.');
   if(keyed.has(match.name))throw new Error('وعده «'+match.name+'» در قالب تکراری است.');
   keyed.set(match.name,meal);
@@ -223,7 +223,9 @@ function startNutritionTemplate(id){
  if(nutritionTemplateHasFood(state)&&!confirm('محتوای فعلی برنامه‌ساز جایگزین می‌شود. اگر لازم است ابتدا آن را در کارت خودش ذخیره کن. ادامه می‌دهی؟'))return;
  nutritionTemplateEditingId=id;
  if(data&&Array.isArray(data.state)){
-  state.splice(0,state.length,...JSON.parse(JSON.stringify(data.state)));
+  let normalized;
+  try{normalized=normalizeNutritionTemplateState(data.state)}catch(e){notify('الگوی ذخیره‌شده قابل استفاده نیست: '+(e.message||'ساختار وعده‌ها نامعتبر است.'));nutritionTemplateEditingId=null;return}
+  state.splice(0,state.length,...normalized);
   const p=data.plan||{};
   syncTargetFields({daily_calories:p.daily_calories,protein_target:p.protein_target,carbs_target:p.carbs_target,fat_target:p.fat_target});
  }else{
@@ -346,9 +348,11 @@ async function saveNutritionTemplate(id){
  const def=nutritionTemplateDefinitions.find(x=>x.id===id);if(!def||nutritionTemplatesBusy)return;
  if(nutritionTemplateEditingId!==id){notify('ابتدا از روی همین کارت گزینه ورود و تکمیل را بزن.');return}
  if(!nutritionTemplateHasFood(state)){notify('ابتدا وعده‌ها و مواد غذایی این الگو را کامل کن.');return}
+ let normalizedTemplateState;
+ try{normalizedTemplateState=normalizeNutritionTemplateState(state)}catch(e){notify(e.message||'ساختار وعده‌های الگو معتبر نیست؛ ذخیره نشد.');return}
  const templateData={
   version:1,
-  state:JSON.parse(JSON.stringify(state)),
+  state:JSON.parse(JSON.stringify(normalizedTemplateState)),
   plan:{
    title:def.name,
    daily_calories:document.getElementById('targetCaloriesInput').value||null,
@@ -680,9 +684,15 @@ async function saveAllToTrainee(){
  const selectedId=window.parent.currentClient&&window.parent.currentClient.id!=null?String(window.parent.currentClient.id):'';
  if(!builderTrainee||selectedId!==String(builderTrainee.id)){await loadBuilderContext();notify('شاگرد انتخاب‌شده به‌روزرسانی شد؛ قبل از ثبت، اطلاعات را بررسی کن.');return}
 
+ let normalizedState;
+ try{normalizedState=normalizeNutritionTemplateState(state)}catch(e){
+  notify(e.message||'ساختار وعده‌ها معتبر نیست؛ برای جلوگیری از جابه‌جایی ثبت متوقف شد.');
+  setConnectionStatus('ثبت متوقف شد: ترتیب یا نام وعده‌ها معتبر نیست؛ اطلاعات شاگرد تغییر نکرد.',false);
+  return;
+ }
  const meals=[];
- for(let i=0;i<state.length;i++){
-  const m=state[i];
+ for(let i=0;i<normalizedState.length;i++){
+  const m=normalizedState[i];
   // Validate persisted/template state before sending it to the database.
   const activeOptions=[...new Set((Array.isArray(m.active)?m.active:[]).map(Number))].sort((a,b)=>a-b);
   if(i<0||i>7||activeOptions.length<1||activeOptions.length>5||activeOptions.some(n=>!Number.isInteger(n)||n<1||n>5)){
