@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f7f0df"><meta name="robots" content="noindex,nofollow"><title>برنامه‌ساز غذایی آزمایشی | فیتنس سه‌قلعه</title>
+<style>
+:root{font-family:Tahoma,Arial,sans-serif;color:#302b20;background:#f7f3e9}*{box-sizing:border-box}body{margin:0;padding:10px;max-width:760px;margin-inline:auto}
+header,.meal,.summary,.picker{background:#fffdf8;border:1px solid #e5d8b9;border-radius:13px;box-shadow:0 2px 8px #5b47200b}
+header{padding:12px;text-align:center;border-top:4px solid #c7a34b;margin-bottom:10px}h1{font-size:17px;margin:0 0 5px}.sub,.hint{font-size:10px;color:#82765f;line-height:1.8}
+.top-actions{display:flex;gap:7px;margin:10px 0}.save-all{flex:1;background:#b8943d;color:white;border:0;border-radius:9px;padding:11px;font:inherit;font-size:12px;font-weight:bold}.summary{padding:9px 11px;margin-bottom:10px;font-size:11px;color:#69552c}
+.section-title{font-size:13px;font-weight:bold;margin:12px 3px 8px}.meal{margin:8px 0;padding:10px}.meal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.meal-name{font-size:13px;font-weight:bold;min-width:91px}.options{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.opt,.add,.expand,.trash{border:1px solid #e2d3af;background:#faf5e9;color:#71551b;border-radius:8px;min-width:30px;height:30px;padding:0 7px;font:inherit;font-size:11px}.opt.active{background:#c7a34b;color:white;border-color:#c7a34b}.add{background:#fff;border-style:dashed;font-size:16px}.expand{border:0;background:transparent;color:#8a6b2d;font-size:18px}
+.option-panel{display:none;margin-top:10px;padding-top:9px;border-top:1px solid #eee4d0}.option-panel.show{display:block}.panel-title{font-size:12px;font-weight:bold;margin:0 0 8px}
+.table-wrap{overflow-x:auto;border:1px solid #eee4cf;border-radius:8px}table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:center;font-size:10px}th{background:#f7f0df;color:#665126;padding:8px 3px}td{padding:6px 3px;border-top:1px solid #f0e9dc}th:first-child{width:42%}th:nth-child(2){width:19%}th:nth-child(3){width:18%}th:nth-child(4){width:10%}th:nth-child(5){width:11%}
+td input,td select{width:100%;min-width:0;border:1px solid #e5dcc8;border-radius:6px;padding:6px 3px;font:inherit;font-size:10px;background:white;color:#302b20}.trash{border:0;background:transparent;color:#a45d45;font-size:15px;padding:3px}
+.row-actions{display:flex;gap:6px;margin-top:8px}.small-btn{flex:1;border:1px dashed #d7c69e;border-radius:8px;background:#fffdf8;color:#765b23;padding:8px 4px;font:inherit;font-size:10px}.save-one{border-style:solid;background:#f8f0dd}
+.nutrition-line{margin-top:8px;padding:8px;border-radius:8px;background:#f9f3e5;border:1px solid #eadfc8;font-size:10px;line-height:2;color:#65512b}.target{display:flex;align-items:center;gap:7px;margin-top:7px;font-size:10px}.target input{width:90px;padding:6px;border:1px solid #e2d3af;border-radius:6px;font:inherit}
+.hint{margin:8px 2px 0}.footer-note{text-align:center;font-size:10px;color:#8a806d;margin:12px 2px}
+.modal-back{display:none;position:fixed;inset:0;background:#201b13a8;z-index:10;padding:12px;overflow:auto}.modal-back.show{display:block}.picker{max-width:620px;margin:20px auto;padding:13px}.picker h3{font-size:14px;margin:0 0 10px}.field{margin:9px 0}.field label{display:block;font-size:11px;margin-bottom:5px}.field select,.field input{width:100%;padding:9px;border:1px solid #e2d3af;border-radius:7px;background:white;font:inherit;font-size:12px}.modal-actions{display:flex;gap:7px;margin-top:12px}.modal-actions button{flex:1;border:0;border-radius:8px;padding:10px;font:inherit;font-size:11px;background:#b8943d;color:white}.modal-actions .cancel{background:#eee7d8;color:#574b35}
+.ingredient{display:grid;grid-template-columns:minmax(0,1fr) 75px 100px 34px;gap:5px;align-items:center;margin:7px 0}.ingredient select,.ingredient input{min-width:0;width:100%;padding:7px 3px;border:1px solid #e2d3af;border-radius:6px;font:inherit;font-size:10px;background:white}.metrics{font-size:10px;background:#faf5e9;border-radius:8px;padding:8px;line-height:2;margin-top:8px}
+.toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#302b20;color:white;padding:10px 15px;border-radius:9px;font-size:11px;display:none;max-width:90%;text-align:center}
+.meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.meta-grid label{display:block;font-size:10px;color:#69552c}.meta-grid input{display:block;width:100%;margin-top:4px;padding:8px 6px;border:1px solid #e2d3af;border-radius:7px;background:#fff;color:#302b20;font:inherit;font-size:11px;min-width:0}.target-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:#fffdf8;border:1px solid #e5d8b9;border-radius:12px;padding:10px;margin:0 0 10px}.target-grid label{display:block;font-size:10px;color:#69552c}.target-grid input{display:block;width:100%;margin-top:4px;padding:8px 6px;border:1px solid #e2d3af;border-radius:7px;background:#fff;color:#302b20;font:inherit;font-size:12px;min-width:0}.target-caption{grid-column:1/-1;font-size:10px;color:#82765f;line-height:1.7}.target-grid strong{font-size:12px;color:#69552c}@media(max-width:390px){.target-grid{gap:6px;padding:8px}}.connection-ok{border-color:#b8d9b6;background:#f1f8ed;color:#315b2c}.connection-warn{border-color:#e7c98a;background:#fff8e8;color:#795b20}@media(max-width:390px){body{padding:7px}.meal{padding:8px}.meal-name{min-width:76px;font-size:12px}.opt,.add{min-width:27px;height:28px;padding:0 5px}.small-btn{font-size:9px}.ingredient{grid-template-columns:minmax(0,1fr) 58px 82px 30px}}
+
+.nutrition-template-box{background:#fffdf8;border:1px solid #e5d8b9;border-radius:12px;padding:10px;margin:0 0 10px;box-shadow:0 2px 8px #5b47200b}
+.nutrition-template-title{font-size:13px;font-weight:bold;color:#69552c;margin:0 0 8px}
+.nutrition-template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.nutrition-template-card{min-width:0;border:1px solid #e6d9bb;background:#fff;border-radius:9px;padding:8px;display:flex;flex-direction:column;gap:7px}
+.nutrition-template-card:last-child:nth-child(odd){grid-column:1/-1}
+.nutrition-template-card-name{font-size:11px;font-weight:bold;color:#5d4920;line-height:1.6}
+.nutrition-template-card-status{font-size:9px;color:#85795f}
+.nutrition-template-card-status.saved{color:#3f7137}
+.nutrition-template-calories{background:#fbf5e7;border:1px solid #ead9b4;border-radius:7px;padding:7px 6px;font-size:9px;line-height:1.8;color:#70551c}.nutrition-template-calories strong{font-size:13px;color:#5b4315}.nutrition-template-calories small{display:block;color:#956b24;font-size:8px}.nutrition-template-calories.empty{color:#8a806d;background:#faf8f2}
+.nutrition-template-calorie-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.nutrition-template-calorie-option{min-width:0;background:#fbf5e7;border:1px solid #ead9b4;border-radius:6px;padding:5px 3px;text-align:center;font-size:8px;line-height:1.7;color:#70551c}.nutrition-template-calorie-option strong{display:block;font-size:11px;color:#5b4315}.nutrition-template-calorie-option small{display:block;font-size:7px;color:#956b24}.nutrition-template-calorie-option.empty{background:#faf8f2;border-color:#eee7d8;color:#8a806d}.nutrition-template-calories-label{font-size:9px;color:#70551c;font-weight:bold}
+.nutrition-template-card button{width:100%;border:1px solid #c7a34b;border-radius:7px;background:#fbf5e7;color:#70551c;padding:8px 5px;font:inherit;font-size:10px;font-weight:bold}
+.nutrition-template-card button.primary{background:#b8943d;color:#fff}
+.nutrition-template-card button.secondary{background:#fff;color:#70551c;border-style:dashed}
+.nutrition-template-card.is-editing{border:2px solid #b8943d;background:#fffaf0}
+.nutrition-template-card button:disabled{opacity:.55}
+.nutrition-template-help{font-size:9px;line-height:1.8;color:#82765f;margin-top:8px}
+.nutrition-template-loading{grid-column:1/-1;text-align:center;font-size:10px;color:#82765f;padding:10px}
+@media(min-width:600px){.nutrition-template-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.nutrition-template-card:last-child:nth-child(odd){grid-column:auto}.nutrition-template-card{padding:7px}.nutrition-template-card-name{font-size:10px}}
+@media(max-width:390px){.nutrition-template-box{padding:8px}.nutrition-template-grid{gap:5px}.nutrition-template-card{padding:6px}.nutrition-template-card-name{font-size:10px}.nutrition-template-card button{font-size:9px}}
+
+.plan-meta-box{margin:12px 0;padding:13px;border:1px solid #d9c89f;border-radius:14px;background:#fffdf7}
+.plan-meta-title{font-weight:800;color:#80652d;margin-bottom:10px}
+.plan-meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.plan-meta-grid label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700;color:#55482f}
+.plan-meta-grid input,.plan-meta-grid textarea{box-sizing:border-box;width:100%;min-width:0;padding:10px;border:1px solid #d8cfbb;border-radius:9px;background:#fff;color:#29251d;font:inherit}
+.date-hint{font-size:10px;font-weight:400;color:#887b62;line-height:1.6}
+.jalali-date-wrap{display:flex;align-items:stretch;gap:5px;position:relative;width:100%}
+.jalali-date-wrap input{flex:1;min-width:0;direction:ltr;text-align:center;font-variant-numeric:tabular-nums}
+.date-picker-trigger{flex:0 0 42px;border:1px solid #c7a34b;border-radius:9px;background:#fbf5e7;color:#765b23;font-size:20px;cursor:pointer}
+.jalali-picker{position:absolute;z-index:30;top:calc(100% + 7px);right:0;width:min(310px,calc(100vw - 48px));padding:10px;border:1px solid #d9c89f;border-radius:12px;background:#fffdf8;box-shadow:0 8px 25px #302b2030}
+.jalali-picker[hidden]{display:none}
+.jalali-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+.jalali-picker-head strong{font-size:12px;color:#69552c}
+.jalali-picker-head button{width:32px;height:30px;border:1px solid #e2d3af;border-radius:7px;background:#faf5e9;color:#71551b;font-size:17px}
+.jalali-picker-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.jalali-picker-grid span{font-size:10px;color:#887b62;padding:5px 0}
+.jalali-picker-grid button{height:32px;border:1px solid #eee5d4;border-radius:7px;background:#fff;color:#302b20;font:inherit;font-size:11px}
+.jalali-picker-grid button.today{border-color:#c7a34b;color:#8a6823;font-weight:bold}
+.jalali-picker-grid button.selected{background:#b8943d;border-color:#b8943d;color:#fff}
+.jalali-picker-foot{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.jalali-picker-foot button{border:0;background:transparent;color:#8a6823;font:inherit;font-size:10px;padding:5px}
+.plan-meta-grid textarea{resize:vertical;min-height:58px}
+.plan-notes-field{grid-column:1/-1}
+@media(max-width:420px){.plan-meta-grid{grid-template-columns:1fr}.plan-notes-field{grid-column:auto}}
+</style></head>
+<body>
+<header><h1>باشگاه فیتنس سه‌قلعه</h1><div class="sub">برنامه‌ساز غذایی · پیش‌نمایش تعاملی مربی</div></header>
+<div class="summary" id="connectionStatus">در انتظار انتخاب شاگرد از پنل مربی…</div>
+<!-- اطلاعات اصلی برنامه در فرم قدیمی پایین صفحه مدیریت می‌شود؛ مقادیر مخفی برای حفظ سازگاری ذخیره‌سازی نگه داشته شده‌اند. -->
+<div hidden aria-hidden="true">
+<input id="planTitle" value="برنامه غذایی">
+<input id="planStart" type="date"><input id="planEnd" type="date">
+<input id="planCalories" type="number"><input id="planProtein" type="number">
+<input id="planCarbs" type="number"><input id="planFat" type="number">
+</div>
+<section class="nutrition-template-box" id="nutritionTemplateBox">
+ <div class="nutrition-template-title">⚡ پنج الگوی آماده برنامه غذایی</div>
+ <div class="nutrition-template-grid" id="nutritionTemplateCards">
+  <div class="nutrition-template-loading">در حال دریافت الگوهای ذخیره‌شده…</div>
+ </div>
+ <div class="nutrition-template-help">برای ساخت هر الگو، برنامه کامل را در همین قالب آماده کن و «ذخیره در این کارت» را بزن. پس از ذخیره، کارت فقط دکمه «کپی در برنامه» را نشان می‌دهد. کپی‌کردن هیچ تغییری در پرونده شاگرد ایجاد نمی‌کند؛ ثبت برای شاگرد همچنان با دکمه ثبت برنامه انجام می‌شود.</div>
+</section>
+<section class="plan-meta-box" id="planMetaFields">
+ <div class="plan-meta-title">📝 مشخصات برنامه غذایی</div>
+ <div class="plan-meta-grid">
+  <label>عنوان برنامه<input id="planTitleInput" type="text" maxlength="120" placeholder="مثلاً برنامه افزایش وزن معمولی"></label>
+  <label>تاریخ شروع<div class="jalali-date-wrap"><input id="planStartInput" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="۱۴۰۵/۰۸/۲۰" aria-label="تاریخ شروع به شمسی"><button type="button" class="date-picker-trigger" aria-label="انتخاب تاریخ شروع" onclick="openJalaliPicker('planStartInput')">▦</button><div class="jalali-picker" id="picker-planStartInput" hidden></div></div><small class="date-hint">شمسی؛ برای انتخاب، روی آیکون تقویم بزن یا تاریخ را وارد کن.</small></label>
+  <label>تاریخ پایان<div class="jalali-date-wrap"><input id="planEndInput" type="text" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="۱۴۰۵/۰۹/۲۰" aria-label="تاریخ پایان به شمسی"><button type="button" class="date-picker-trigger" aria-label="انتخاب تاریخ پایان" onclick="openJalaliPicker('planEndInput')">▦</button><div class="jalali-picker" id="picker-planEndInput" hidden></div></div><small class="date-hint">اختیاری؛ شمسی. برای انتخاب، روی آیکون تقویم بزن.</small></label>
+  <label class="plan-notes-field">یادداشت برنامه<textarea id="planNotesInput" rows="2" maxlength="2000" placeholder="توضیحات و نکات مربی برای شاگرد…"></textarea></label>
+ </div>
+</section>
+<div class="target-grid" id="autoTargets"><div class="target-caption"><strong>🎯 اهداف روزانه برنامه</strong><br><span id="targetSource">با انتخاب شاگرد، در صورت وجود اطلاعات کافی به‌صورت خودکار محاسبه می‌شوند؛ امکان ویرایش دستی وجود دارد.</span></div><label>کالری روزانه<input id="targetCaloriesInput" type="number" min="0" step="1" inputmode="numeric"></label><label>پروتئین هدف (گرم)<input id="targetProteinInput" type="number" min="0" step="1" inputmode="numeric"></label><label>کربوهیدرات هدف (گرم)<input id="targetCarbsInput" type="number" min="0" step="1" inputmode="numeric"></label><label>چربی هدف (گرم)<input id="targetFatInput" type="number" min="0" step="1" inputmode="numeric"></label></div>
+<div class="top-actions"><button class="save-all" id="saveAllBtn" onclick="saveAll()">💾 ثبت تمام برنامه غذایی در پرونده شاگرد</button><button class="save-all" style="background:#75633e" onclick="toggleStudentPreview()">👤 پیش‌نمایش شاگرد</button></div><div id="studentPreview" class="summary" style="display:none"></div>
+<div class="summary" id="daySummary">جمع گزینه‌های انتخاب‌شده نمایش داده می‌شود؛ گزینه‌های جایگزین با هم جمع نمی‌شوند.</div>
+<div class="section-title">وعده‌های برنامه غذایی</div><div id="meals"></div>
+<div class="footer-note">ذخیره به پرونده شاگرد انجام می‌شود؛ نسخه قبلی برنامه برای حفظ سابقه باقی می‌ماند.</div>
+<div class="modal-back" id="modal"><div class="picker">
+<h3>افزودن از بانک غذا</h3>
+<div class="field"><label>نوع انتخاب</label><select id="pickMode" onchange="renderPicker()"><option value="single">غذای تکی</option><option value="recipe">غذای ترکیبی / دستور آماده</option></select></div>
+<div class="field"><label>دسته‌بندی</label><select id="pickCategory" onchange="renderPicker()"><option value="all">همه دسته‌ها</option><option value="breakfast">صبحانه</option><option value="lunch">ناهار</option><option value="dinner">شام</option><option value="snack">میان‌وعده</option><option value="bedtime">قبل خواب</option><option value="preworkout">قبل تمرین</option><option value="postworkout">بعد تمرین</option></select></div>
+<div id="pickSelection"></div><div id="editor"></div>
+<div class="modal-actions"><button onclick="confirmPick()">افزودن به گزینه</button><button class="cancel" onclick="closePicker()">انصراف</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+<script>
+const foods=[{"id":1,"name":"برنج پخته","cal":130,"p":2.7,"c":28,"f":0.3,"category":"برنج و غلات","unit":"گرم"},{"id":2,"name":"نان سنگک","cal":259,"p":9,"c":52,"f":1.2,"category":"نان","unit":"گرم"},{"id":3,"name":"نان لواش","cal":275,"p":9,"c":56,"f":1.2,"category":"نان","unit":"گرم"},{"id":4,"name":"نان بربری","cal":260,"p":8.5,"c":52,"f":1.5,"category":"نان","unit":"گرم"},{"id":5,"name":"سیب زمینی پخته","cal":87,"p":1.9,"c":20,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":6,"name":"جو دوسر","cal":389,"p":16.9,"c":66,"f":6.9,"category":"غلات","unit":"گرم"},{"id":7,"name":"ماکارونی پخته","cal":158,"p":5.8,"c":30.9,"f":0.9,"category":"غلات","unit":"گرم"},{"id":8,"name":"سینه مرغ پخته","cal":165,"p":31,"c":0,"f":3.6,"category":"گوشت و مرغ","unit":"گرم"},{"id":9,"name":"ران مرغ پخته","cal":209,"p":26,"c":0,"f":10.9,"category":"گوشت و مرغ","unit":"گرم"},{"id":10,"name":"گوشت گوساله کم چرب","cal":217,"p":26,"c":0,"f":12,"category":"گوشت و مرغ","unit":"گرم"},{"id":11,"name":"گوشت چرخ کرده کم چرب","cal":215,"p":26,"c":0,"f":12,"category":"گوشت و مرغ","unit":"گرم"},{"id":12,"name":"ماهی پخته","cal":150,"p":26,"c":0,"f":5,"category":"ماهی","unit":"گرم"},{"id":13,"name":"تن ماهی آبکش شده","cal":132,"p":29,"c":0,"f":1,"category":"ماهی","unit":"گرم"},{"id":14,"name":"تخم مرغ کامل","cal":143,"p":12.6,"c":0.7,"f":9.5,"category":"تخم مرغ","unit":"گرم"},{"id":15,"name":"سفیده تخم مرغ","cal":52,"p":10.9,"c":0.7,"f":0.2,"category":"تخم مرغ","unit":"گرم"},{"id":16,"name":"شیر کم چرب","cal":42,"p":3.4,"c":5,"f":1,"category":"لبنیات","unit":"میلی لیتر"},{"id":17,"name":"ماست کم چرب","cal":63,"p":5.3,"c":7,"f":1.6,"category":"لبنیات","unit":"گرم"},{"id":18,"name":"پنیر کم چرب","cal":150,"p":18,"c":3,"f":7,"category":"لبنیات","unit":"گرم"},{"id":19,"name":"عدس پخته","cal":116,"p":9,"c":20,"f":0.4,"category":"حبوبات","unit":"گرم"},{"id":20,"name":"لوبیا پخته","cal":127,"p":8.7,"c":23,"f":0.5,"category":"حبوبات","unit":"گرم"},{"id":21,"name":"نخود پخته","cal":164,"p":8.9,"c":27.4,"f":2.6,"category":"حبوبات","unit":"گرم"},{"id":22,"name":"موز","cal":89,"p":1.1,"c":22.8,"f":0.3,"category":"میوه","unit":"گرم"},{"id":23,"name":"سیب","cal":52,"p":0.3,"c":14,"f":0.2,"category":"میوه","unit":"گرم"},{"id":24,"name":"پرتقال","cal":47,"p":0.9,"c":11.8,"f":0.1,"category":"میوه","unit":"گرم"},{"id":25,"name":"کیوی","cal":61,"p":1.1,"c":14.7,"f":0.5,"category":"میوه","unit":"گرم"},{"id":26,"name":"توت فرنگی","cal":32,"p":0.7,"c":7.7,"f":0.3,"category":"میوه","unit":"گرم"},{"id":27,"name":"بادام","cal":579,"p":21.2,"c":21.6,"f":49.9,"category":"مغزها","unit":"گرم"},{"id":28,"name":"گردو","cal":654,"p":15.2,"c":13.7,"f":65.2,"category":"مغزها","unit":"گرم"},{"id":29,"name":"کره بادام زمینی","cal":588,"p":25,"c":20,"f":50,"category":"مغزها","unit":"گرم"},{"id":30,"name":"روغن زیتون","cal":884,"p":0,"c":0,"f":100,"category":"چربی‌ها","unit":"گرم"},{"id":31,"name":"روغن کنجد","cal":884,"p":0,"c":0,"f":100,"category":"چربی‌ها","unit":"گرم"},{"id":32,"name":"عسل","cal":304,"p":0.3,"c":82.4,"f":0,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":33,"name":"خرما","cal":282,"p":2.5,"c":75,"f":0.4,"category":"میوه خشک","unit":"گرم"},{"id":34,"name":"کشمش","cal":299,"p":3.1,"c":79.2,"f":0.5,"category":"میوه خشک","unit":"گرم"},{"id":38,"name":"غذای تست","cal":100,"p":10,"c":10,"f":2,"category":"سایر","unit":"گرم"},{"id":39,"name":"خرما","cal":282,"p":2.5,"c":75,"f":0.4,"category":"سایر","unit":"گرم"},{"id":40,"name":"چای سیاه دم‌کرده بدون قند","cal":1,"p":0,"c":0.2,"f":0,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":41,"name":"چای سبز دم‌کرده بدون قند","cal":1,"p":0,"c":0.2,"f":0,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":42,"name":"قهوه ساده بدون شکر","cal":2,"p":0.3,"c":0,"f":0,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":43,"name":"اسپرسو بدون شکر","cal":9,"p":0.1,"c":1.7,"f":0.2,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":44,"name":"دمنوش گیاهی بدون قند","cal":1,"p":0,"c":0.2,"f":0,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":45,"name":"قهوه فوری بدون شکر","cal":2,"p":0.1,"c":0.3,"f":0,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":46,"name":"پودر وی پروتئین","cal":400,"p":80,"c":8,"f":6,"category":"مکمل و شیک","unit":"گرم"},{"id":47,"name":"شیک پروتئینی آماده با شیر کم‌چرب","cal":75,"p":8,"c":7,"f":1.5,"category":"مکمل و شیک","unit":"میلی‌لیتر"},{"id":48,"name":"شیر پرچرب","cal":61,"p":3.2,"c":4.8,"f":3.3,"category":"لبنیات","unit":"میلی‌لیتر"},{"id":49,"name":"ماست یونانی ساده کم‌چرب","cal":73,"p":10,"c":3.9,"f":2,"category":"لبنیات","unit":"گرم"},{"id":50,"name":"دوغ کم‌نمک","cal":25,"p":1.2,"c":2,"f":1.2,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":51,"name":"جو دوسر پخته","cal":71,"p":2.5,"c":12,"f":1.5,"category":"غلات","unit":"گرم"},{"id":52,"name":"برنج قهوه‌ای پخته","cal":123,"p":2.7,"c":25.6,"f":1,"category":"برنج و غلات","unit":"گرم"},{"id":53,"name":"سیب‌زمینی شیرین پخته","cal":90,"p":2,"c":20.7,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":54,"name":"نان تست سبوس‌دار","cal":247,"p":13,"c":41,"f":4.2,"category":"نان","unit":"گرم"},{"id":55,"name":"نان جو","cal":250,"p":9,"c":48,"f":3.5,"category":"نان","unit":"گرم"},{"id":56,"name":"عدس خشک","cal":352,"p":24.6,"c":63.1,"f":1.1,"category":"حبوبات","unit":"گرم"},{"id":57,"name":"لوبیا قرمز پخته","cal":127,"p":8.7,"c":22.8,"f":0.5,"category":"حبوبات","unit":"گرم"},{"id":58,"name":"نخود خشک","cal":364,"p":19.3,"c":60.7,"f":6,"category":"حبوبات","unit":"گرم"},{"id":59,"name":"سینه بوقلمون پخته","cal":135,"p":29,"c":0,"f":1.5,"category":"گوشت و مرغ","unit":"گرم"},{"id":60,"name":"ماهی سالمون پخته","cal":206,"p":22.1,"c":0,"f":12.4,"category":"ماهی","unit":"گرم"},{"id":61,"name":"ساردین کنسروی آبکش‌شده","cal":208,"p":24.6,"c":0,"f":11.5,"category":"ماهی","unit":"گرم"},{"id":62,"name":"توفو ساده","cal":76,"p":8.1,"c":1.9,"f":4.8,"category":"حبوبات","unit":"گرم"},{"id":63,"name":"پنیر کاتیج کم‌چرب","cal":82,"p":11.1,"c":3.4,"f":2.3,"category":"لبنیات","unit":"گرم"},{"id":64,"name":"تخم کتان","cal":534,"p":18.3,"c":28.9,"f":42.2,"category":"دانه‌ها","unit":"گرم"},{"id":65,"name":"تخم چیا","cal":486,"p":16.5,"c":42.1,"f":30.7,"category":"دانه‌ها","unit":"گرم"},{"id":66,"name":"بادام هندی","cal":553,"p":18.2,"c":30.2,"f":43.9,"category":"مغزها","unit":"گرم"},{"id":67,"name":"پسته","cal":562,"p":20.2,"c":27.2,"f":45.3,"category":"مغزها","unit":"گرم"},{"id":68,"name":"فندق","cal":628,"p":15,"c":16.7,"f":60.8,"category":"مغزها","unit":"گرم"},{"id":69,"name":"توت‌فرنگی","cal":32,"p":0.7,"c":7.7,"f":0.3,"category":"میوه","unit":"گرم"},{"id":70,"name":"بلوبری","cal":57,"p":0.7,"c":14.5,"f":0.3,"category":"میوه","unit":"گرم"},{"id":71,"name":"انگور","cal":69,"p":0.7,"c":18.1,"f":0.2,"category":"میوه","unit":"گرم"},{"id":72,"name":"هندوانه","cal":30,"p":0.6,"c":7.6,"f":0.2,"category":"میوه","unit":"گرم"},{"id":73,"name":"خیار","cal":15,"p":0.7,"c":3.6,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":74,"name":"گوجه‌فرنگی","cal":18,"p":0.9,"c":3.9,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":75,"name":"کاهو","cal":15,"p":1.4,"c":2.9,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":76,"name":"کلم بروکلی پخته","cal":35,"p":2.4,"c":7.2,"f":0.4,"category":"سبزیجات","unit":"گرم"},{"id":77,"name":"قارچ پخته","cal":28,"p":2.2,"c":5.3,"f":0.5,"category":"سبزیجات","unit":"گرم"},{"id":78,"name":"آووکادو","cal":160,"p":2,"c":8.5,"f":14.7,"category":"میوه","unit":"گرم"},{"id":79,"name":"روغن آفتابگردان","cal":884,"p":0,"c":0,"f":100,"category":"چربی‌ها","unit":"گرم"},{"id":80,"name":"کره","cal":717,"p":0.9,"c":0.1,"f":81.1,"category":"چربی‌ها","unit":"گرم"},{"id":81,"name":"شکلات تلخ ۷۰ تا ۸۵ درصد","cal":598,"p":7.8,"c":45.9,"f":42.6,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":82,"name":"دارچین آسیاب‌شده","cal":247,"p":4,"c":81,"f":1.2,"category":"سایر","unit":"گرم"},{"id":83,"name":"املت ساده (بدون روغن)","cal":154,"p":10.6,"c":1.6,"f":11.5,"category":"تخم مرغ","unit":"گرم"},{"id":84,"name":"برنج سفید خشک","cal":365,"p":7.1,"c":80,"f":0.7,"category":"برنج و غلات","unit":"گرم"},{"id":85,"name":"بلغور گندم پخته","cal":83,"p":3.1,"c":18.6,"f":0.2,"category":"برنج و غلات","unit":"گرم"},{"id":86,"name":"کینوا پخته","cal":120,"p":4.4,"c":21.3,"f":1.9,"category":"برنج و غلات","unit":"گرم"},{"id":87,"name":"جو پوست‌کنده پخته","cal":123,"p":2.3,"c":28.2,"f":0.4,"category":"برنج و غلات","unit":"گرم"},{"id":88,"name":"ذرت آب‌پز","cal":96,"p":3.4,"c":21,"f":1.5,"category":"برنج و غلات","unit":"گرم"},{"id":89,"name":"آرد گندم سفید","cal":364,"p":10.3,"c":76.3,"f":1,"category":"برنج و غلات","unit":"گرم"},{"id":90,"name":"آرد گندم کامل","cal":340,"p":13.2,"c":72,"f":2.5,"category":"برنج و غلات","unit":"گرم"},{"id":91,"name":"نان تست سفید","cal":266,"p":8.9,"c":49.4,"f":3.3,"category":"نان","unit":"گرم"},{"id":92,"name":"نان پیتا","cal":275,"p":9.1,"c":55.7,"f":1.2,"category":"نان","unit":"گرم"},{"id":93,"name":"نان باگت","cal":289,"p":11.8,"c":56.4,"f":1.8,"category":"نان","unit":"گرم"},{"id":94,"name":"سینه مرغ خام بدون پوست","cal":120,"p":22.5,"c":0,"f":2.6,"category":"گوشت و مرغ","unit":"گرم"},{"id":95,"name":"ران مرغ خام بدون پوست","cal":121,"p":19.7,"c":0,"f":4.1,"category":"گوشت و مرغ","unit":"گرم"},{"id":96,"name":"بال مرغ پخته با پوست","cal":254,"p":23.8,"c":0,"f":16.7,"category":"گوشت و مرغ","unit":"گرم"},{"id":97,"name":"بوقلمون خام","cal":114,"p":23.7,"c":0,"f":1.5,"category":"گوشت و مرغ","unit":"گرم"},{"id":98,"name":"گوشت گوسفند کم‌چرب پخته","cal":258,"p":25.6,"c":0,"f":16.5,"category":"گوشت و مرغ","unit":"گرم"},{"id":99,"name":"گوشت گوساله چرخ‌کرده ۹۰٪ کم‌چرب پخته","cal":217,"p":26,"c":0,"f":11.8,"category":"گوشت و مرغ","unit":"گرم"},{"id":100,"name":"جگر گوساله پخته","cal":191,"p":29.1,"c":5.1,"f":5.3,"category":"گوشت و مرغ","unit":"گرم"},{"id":101,"name":"میگو پخته","cal":99,"p":24,"c":0.2,"f":0.3,"category":"ماهی","unit":"گرم"},{"id":102,"name":"ماهی کاد پخته","cal":105,"p":22.8,"c":0,"f":0.9,"category":"ماهی","unit":"گرم"},{"id":103,"name":"ماهی قزل‌آلا پخته","cal":168,"p":23.8,"c":0,"f":7.4,"category":"ماهی","unit":"گرم"},{"id":104,"name":"ماهی تیلاپیا پخته","cal":128,"p":26.2,"c":0,"f":2.7,"category":"ماهی","unit":"گرم"},{"id":105,"name":"ماهی خال‌مخالی پخته","cal":262,"p":23.9,"c":0,"f":17.8,"category":"ماهی","unit":"گرم"},{"id":106,"name":"زرده تخم‌مرغ","cal":322,"p":15.9,"c":3.6,"f":26.5,"category":"تخم مرغ","unit":"گرم"},{"id":107,"name":"تخم‌مرغ آب‌پز","cal":155,"p":12.6,"c":1.1,"f":10.6,"category":"تخم مرغ","unit":"گرم"},{"id":108,"name":"شیر بدون لاکتوز کم‌چرب","cal":42,"p":3.4,"c":5,"f":1,"category":"لبنیات","unit":"میلی‌لیتر"},{"id":109,"name":"ماست پرچرب ساده","cal":61,"p":3.5,"c":4.7,"f":3.3,"category":"لبنیات","unit":"گرم"},{"id":110,"name":"ماست یونانی پرچرب","cal":97,"p":9,"c":3.9,"f":5,"category":"لبنیات","unit":"گرم"},{"id":111,"name":"پنیر فتا","cal":264,"p":14.2,"c":4.1,"f":21.3,"category":"لبنیات","unit":"گرم"},{"id":112,"name":"پنیر موزارلا","cal":280,"p":27.5,"c":3.1,"f":17.1,"category":"لبنیات","unit":"گرم"},{"id":113,"name":"پنیر چدار","cal":403,"p":24.9,"c":1.3,"f":33.1,"category":"لبنیات","unit":"گرم"},{"id":114,"name":"خامه صبحانه","cal":340,"p":2.1,"c":2.8,"f":36,"category":"لبنیات","unit":"گرم"},{"id":115,"name":"کفیر ساده","cal":52,"p":3.5,"c":4.8,"f":2,"category":"لبنیات","unit":"میلی‌لیتر"},{"id":116,"name":"نخودفرنگی پخته","cal":84,"p":5.4,"c":15.6,"f":0.2,"category":"حبوبات","unit":"گرم"},{"id":117,"name":"لوبیا سفید پخته","cal":139,"p":9.7,"c":25.1,"f":0.4,"category":"حبوبات","unit":"گرم"},{"id":118,"name":"لوبیا چیتی پخته","cal":143,"p":9,"c":26.2,"f":0.6,"category":"حبوبات","unit":"گرم"},{"id":119,"name":"لوبیا سیاه پخته","cal":132,"p":8.9,"c":23.7,"f":0.5,"category":"حبوبات","unit":"گرم"},{"id":120,"name":"ماش پخته","cal":105,"p":7,"c":19.2,"f":0.4,"category":"حبوبات","unit":"گرم"},{"id":121,"name":"سویا پخته","cal":172,"p":18.2,"c":8.4,"f":9,"category":"حبوبات","unit":"گرم"},{"id":122,"name":"حمص ساده","cal":166,"p":7.9,"c":14.3,"f":9.6,"category":"حبوبات","unit":"گرم"},{"id":123,"name":"اسفناج خام","cal":23,"p":2.9,"c":3.6,"f":0.4,"category":"سبزیجات","unit":"گرم"},{"id":124,"name":"هویج خام","cal":41,"p":0.9,"c":9.6,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":125,"name":"پیاز خام","cal":40,"p":1.1,"c":9.3,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":126,"name":"فلفل دلمه‌ای قرمز","cal":31,"p":1,"c":6,"f":0.3,"category":"سبزیجات","unit":"گرم"},{"id":127,"name":"کدو سبز خام","cal":17,"p":1.2,"c":3.1,"f":0.3,"category":"سبزیجات","unit":"گرم"},{"id":128,"name":"گل‌کلم پخته","cal":23,"p":1.8,"c":4.1,"f":0.5,"category":"سبزیجات","unit":"گرم"},{"id":129,"name":"بادمجان پخته بدون روغن","cal":35,"p":0.8,"c":8.7,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":130,"name":"لوبیا سبز پخته","cal":35,"p":1.9,"c":7.9,"f":0.3,"category":"سبزیجات","unit":"گرم"},{"id":131,"name":"چغندر پخته","cal":44,"p":1.7,"c":10,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":132,"name":"کدو حلوایی پخته","cal":20,"p":0.7,"c":4.9,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":133,"name":"سیر خام","cal":149,"p":6.4,"c":33.1,"f":0.5,"category":"سبزیجات","unit":"گرم"},{"id":134,"name":"کلم سفید خام","cal":25,"p":1.3,"c":5.8,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":135,"name":"کلم قرمز خام","cal":31,"p":1.4,"c":7.4,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":136,"name":"جعفری تازه","cal":36,"p":3,"c":6.3,"f":0.8,"category":"سبزیجات","unit":"گرم"},{"id":137,"name":"مارچوبه پخته","cal":22,"p":2.4,"c":4.1,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":138,"name":"گلابی","cal":57,"p":0.4,"c":15.2,"f":0.1,"category":"میوه","unit":"گرم"},{"id":139,"name":"هلو","cal":39,"p":0.9,"c":9.5,"f":0.3,"category":"میوه","unit":"گرم"},{"id":140,"name":"شلیل","cal":44,"p":1.1,"c":10.6,"f":0.3,"category":"میوه","unit":"گرم"},{"id":141,"name":"آلو تازه","cal":46,"p":0.7,"c":11.4,"f":0.3,"category":"میوه","unit":"گرم"},{"id":142,"name":"انار","cal":83,"p":1.7,"c":18.7,"f":1.2,"category":"میوه","unit":"گرم"},{"id":143,"name":"انبه","cal":60,"p":0.8,"c":15,"f":0.4,"category":"میوه","unit":"گرم"},{"id":144,"name":"آناناس","cal":50,"p":0.5,"c":13.1,"f":0.1,"category":"میوه","unit":"گرم"},{"id":145,"name":"گیلاس","cal":63,"p":1.1,"c":16,"f":0.2,"category":"میوه","unit":"گرم"},{"id":146,"name":"لیموترش","cal":29,"p":1.1,"c":9.3,"f":0.3,"category":"میوه","unit":"گرم"},{"id":147,"name":"زردآلو خشک","cal":241,"p":3.4,"c":62.6,"f":0.5,"category":"میوه خشک","unit":"گرم"},{"id":148,"name":"انجیر خشک","cal":249,"p":3.3,"c":63.9,"f":0.9,"category":"میوه خشک","unit":"گرم"},{"id":149,"name":"آلو خشک","cal":240,"p":2.2,"c":63.9,"f":0.4,"category":"میوه خشک","unit":"گرم"},{"id":150,"name":"بادام‌زمینی خام","cal":567,"p":25.8,"c":16.1,"f":49.2,"category":"مغزها","unit":"گرم"},{"id":151,"name":"بادام‌زمینی بوداده بدون نمک","cal":585,"p":24.4,"c":21.3,"f":49.7,"category":"مغزها","unit":"گرم"},{"id":152,"name":"پکان","cal":691,"p":9.2,"c":13.9,"f":72,"category":"مغزها","unit":"گرم"},{"id":153,"name":"بادام برزیلی","cal":659,"p":14.3,"c":11.7,"f":67.1,"category":"مغزها","unit":"گرم"},{"id":154,"name":"تخمه کدو","cal":559,"p":30.2,"c":10.7,"f":49.1,"category":"دانه‌ها","unit":"گرم"},{"id":155,"name":"تخمه آفتابگردان مغز شده","cal":584,"p":20.8,"c":20,"f":51.5,"category":"دانه‌ها","unit":"گرم"},{"id":156,"name":"کنجد","cal":573,"p":17.7,"c":23.4,"f":49.7,"category":"دانه‌ها","unit":"گرم"},{"id":157,"name":"ارده کنجد","cal":595,"p":17,"c":21.2,"f":53.8,"category":"چربی‌ها","unit":"گرم"},{"id":158,"name":"روغن آووکادو","cal":884,"p":0,"c":0,"f":100,"category":"چربی‌ها","unit":"گرم"},{"id":159,"name":"مایونز معمولی","cal":680,"p":1,"c":0.6,"f":75,"category":"چربی‌ها","unit":"گرم"},{"id":160,"name":"شکر سفید","cal":387,"p":0,"c":100,"f":0,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":161,"name":"مربای توت‌فرنگی","cal":250,"p":0.4,"c":65,"f":0.1,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":162,"name":"بیسکویت ساده","cal":440,"p":7,"c":72,"f":13,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":163,"name":"کیک ساده اسفنجی","cal":297,"p":5.5,"c":58,"f":4.3,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":164,"name":"پاپ‌کورن بدون روغن","cal":387,"p":12.9,"c":77.8,"f":4.5,"category":"شیرینی و تنقلات","unit":"گرم"},{"id":165,"name":"سس گوجه‌فرنگی کچاپ","cal":112,"p":1.3,"c":26,"f":0.2,"category":"سایر","unit":"گرم"},{"id":166,"name":"رب گوجه‌فرنگی","cal":82,"p":4.3,"c":18.9,"f":0.5,"category":"سایر","unit":"گرم"},{"id":167,"name":"سرکه سیب","cal":21,"p":0,"c":0.9,"f":0,"category":"سایر","unit":"میلی‌لیتر"},{"id":168,"name":"آب پرتقال طبیعی","cal":45,"p":0.7,"c":10.4,"f":0.2,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":169,"name":"آب سیب بدون شکر","cal":46,"p":0.1,"c":11.3,"f":0.1,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":170,"name":"آب نارگیل","cal":19,"p":0.7,"c":3.7,"f":0.2,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":171,"name":"شیر سویا بدون شکر","cal":33,"p":2.9,"c":1.7,"f":1.6,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":172,"name":"شیر بادام بدون شکر","cal":15,"p":0.6,"c":0.3,"f":1.2,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":173,"name":"پودر کاکائو بدون شکر","cal":228,"p":19.6,"c":57.9,"f":13.7,"category":"سایر","unit":"گرم"},{"id":174,"name":"آرد ذرت","cal":361,"p":6.9,"c":76.9,"f":3.9,"category":"برنج و غلات","unit":"گرم"},{"id":175,"name":"بلغور جو دوسر خشک","cal":389,"p":16.9,"c":66.3,"f":6.9,"category":"غلات","unit":"گرم"},{"id":176,"name":"پاستا خشک","cal":371,"p":13,"c":74.7,"f":1.5,"category":"غلات","unit":"گرم"},{"id":177,"name":"رشته سوپ خشک","cal":371,"p":13,"c":74.7,"f":1.5,"category":"غلات","unit":"گرم"},{"id":178,"name":"سیب‌زمینی خام","cal":77,"p":2,"c":17.5,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":179,"name":"سیب‌زمینی تنوری بدون روغن","cal":93,"p":2.5,"c":21,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":180,"name":"کاهو رومانی","cal":17,"p":1.2,"c":3.3,"f":0.3,"category":"سبزیجات","unit":"گرم"},{"id":181,"name":"قارچ خام","cal":22,"p":3.1,"c":3.3,"f":0.3,"category":"سبزیجات","unit":"گرم"},{"id":182,"name":"کرفس خام","cal":14,"p":0.7,"c":3,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":183,"name":"آب گازدار ساده بدون افزودنی","cal":0,"p":0,"c":0,"f":0,"category":"نوشیدنی","unit":"میلی‌لیتر"},{"id":184,"name":"مارچوبه خام","cal":20,"p":2.2,"c":3.9,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":185,"name":"فلفل دلمه‌ای سبز","cal":20,"p":0.9,"c":4.6,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":186,"name":"روکولا (سبزی آروگولا)","cal":25,"p":2.6,"c":3.7,"f":0.7,"category":"سبزیجات","unit":"گرم"},{"id":187,"name":"ریحان تازه","cal":23,"p":3.2,"c":2.7,"f":0.6,"category":"سبزیجات","unit":"گرم"},{"id":188,"name":"سالاد کاهو، خیار و گوجه بدون سس","cal":17,"p":0.9,"c":3.5,"f":0.2,"category":"سالاد","unit":"گرم"},{"id":189,"name":"تربچه خام","cal":16,"p":0.7,"c":3.4,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":190,"name":"شلغم خام","cal":28,"p":0.9,"c":6.4,"f":0.1,"category":"سبزیجات","unit":"گرم"},{"id":191,"name":"سالاد کلم و هویج بدون سس","cal":32,"p":1.1,"c":7,"f":0.2,"category":"سالاد","unit":"گرم"},{"id":192,"name":"فلفل دلمه‌ای زرد","cal":27,"p":1,"c":6.3,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":193,"name":"سالاد سبزیجات مخلوط بدون سس","cal":25,"p":1.2,"c":5,"f":0.3,"category":"سالاد","unit":"گرم"},{"id":194,"name":"نعناع تازه","cal":44,"p":3.3,"c":8.4,"f":0.7,"category":"سبزیجات","unit":"گرم"},{"id":195,"name":"سالاد فصل بدون سس","cal":20,"p":1,"c":4,"f":0.2,"category":"سالاد","unit":"گرم"},{"id":196,"name":"گشنیز تازه","cal":23,"p":2.1,"c":3.7,"f":0.5,"category":"سبزیجات","unit":"گرم"},{"id":197,"name":"سالاد شیرازی بدون روغن","cal":22,"p":1,"c":4.5,"f":0.2,"category":"سالاد","unit":"گرم"},{"id":198,"name":"تره خام","cal":61,"p":1.5,"c":14.2,"f":0.3,"category":"سبزیجات","unit":"گرم"},{"id":199,"name":"شوید تازه","cal":43,"p":3.5,"c":7,"f":1.1,"category":"سبزیجات","unit":"گرم"},{"id":200,"name":"پیازچه خام","cal":32,"p":1.8,"c":7.3,"f":0.2,"category":"سبزیجات","unit":"گرم"},{"id":201,"name":"مرغ پخته (گوشت مخلوط)","cal":190,"p":27,"c":0,"f":8.5,"category":"گوشت و مرغ","unit":"گرم"},{"id":202,"name":"پنیر کاتیج پرپروتئین کم‌چرب","cal":82,"p":12.5,"c":3.4,"f":2.3,"category":"لبنیات","unit":"گرم"},{"id":203,"name":"پودر کازئین پروتئین","cal":360,"p":80,"c":5,"f":2,"category":"مکمل و شیک","unit":"گرم"},{"id":204,"name":"نان پروتئینی (مقدار متوسط)","cal":270,"p":20,"c":30,"f":7,"category":"نان","unit":"گرم"},{"id":205,"name":"شیر پرپروتئین کم‌چرب","cal":60,"p":10,"c":3.5,"f":1,"category":"لبنیات","unit":"میلی‌لیتر"},{"id":206,"name":"استیک گوساله کم‌چرب پخته","cal":206,"p":29,"c":0,"f":8,"category":"گوشت و مرغ","unit":"گرم"},{"id":207,"name":"کدو سبز پخته بدون روغن","cal":15,"p":1.1,"c":2.7,"f":0.4,"category":"سبزیجات","unit":"گرم"},{"id":208,"name":"سویا خشک","cal":446,"p":36.5,"c":30.2,"f":19.9,"category":"حبوبات","unit":"گرم"},{"id":209,"name":"پودر پروتئین گیاهی مخلوط","cal":380,"p":75,"c":10,"f":6,"category":"مکمل و شیک","unit":"گرم"},{"id":210,"name":"گریپ‌فروت تازه","cal":42,"p":0.8,"c":10.7,"f":0.1,"category":"میوه","unit":"گرم"},{"id":211,"name":"زردآلوی تازه","cal":48,"p":1.4,"c":11.1,"f":0.4,"category":"میوه","unit":"گرم"},{"id":212,"name":"گوشت گوسفند خام کم‌چرب","cal":160,"p":20,"c":0,"f":9,"category":"گوشت و مرغ","unit":"گرم"},{"id":213,"name":"لوبیا قرمز خشک","cal":337,"p":23.6,"c":60,"f":0.8,"category":"حبوبات","unit":"گرم"},{"id":214,"name":"نخودفرنگی خشک","cal":341,"p":24.6,"c":60,"f":1.2,"category":"حبوبات","unit":"گرم"},{"id":215,"name":"جگر مرغ پخته","cal":167,"p":24.5,"c":0.9,"f":6.5,"category":"گوشت و مرغ","unit":"گرم"},{"id":216,"name":"ماکارونی سبوس‌دار پخته","cal":149,"p":5.5,"c":30.1,"f":1.1,"category":"غلات","unit":"گرم"},{"id":217,"name":"پنیر ریکوتای کم‌چرب","cal":138,"p":11.4,"c":5.1,"f":7.9,"category":"لبنیات","unit":"گرم"},{"id":218,"name":"کراتین مونوهیدرات","cal":0,"p":0,"c":0,"f":0,"category":"مکمل و شیک","unit":"گرم"},{"id":219,"name":"سفیده تخم‌مرغ مایع","cal":52,"p":10.9,"c":0.7,"f":0.2,"category":"تخم مرغ","unit":"گرم"},{"id":220,"name":"توت سفید تازه","cal":43,"p":1.4,"c":9.8,"f":0.4,"category":"میوه","unit":"گرم"},{"id":221,"name":"پنیر لبنه کم‌چرب","cal":150,"p":10,"c":7,"f":8,"category":"لبنیات","unit":"گرم"},{"id":222,"name":"راسته گوساله پخته کم‌چرب","cal":206,"p":29,"c":0,"f":8,"category":"گوشت و مرغ","unit":"گرم"},{"id":223,"name":"میگو خام","cal":85,"p":20.1,"c":0.2,"f":0.5,"category":"ماهی","unit":"گرم"},{"id":224,"name":"بوقلمون پخته بدون پوست","cal":135,"p":29,"c":0,"f":1.6,"category":"گوشت و مرغ","unit":"گرم"},{"id":225,"name":"ماست اسکایر ساده کم‌چرب","cal":63,"p":11,"c":4,"f":0.2,"category":"لبنیات","unit":"گرم"},{"id":226,"name":"نان تافتون","cal":270,"p":8.5,"c":55,"f":1.5,"category":"نان","unit":"گرم"},{"id":227,"name":"تن ماهی تازه پخته","cal":144,"p":23.3,"c":0,"f":4.9,"category":"ماهی","unit":"گرم"},{"id":228,"name":"مویز","cal":299,"p":3.1,"c":79,"f":0.5,"category":"میوه خشک","unit":"گرم"},{"id":229,"name":"آلبالو تازه","cal":50,"p":1,"c":12,"f":0.3,"category":"میوه","unit":"گرم"},{"id":230,"name":"تمشک تازه","cal":52,"p":1.2,"c":11.9,"f":0.7,"category":"میوه","unit":"گرم"},{"id":231,"name":"کره بادام درختی ساده بدون شکر","cal":614,"p":21,"c":19,"f":56,"category":"چربی‌ها","unit":"گرم"},{"id":232,"name":"زغال‌اخته تازه","cal":46,"p":0.4,"c":12,"f":0.1,"category":"میوه","unit":"گرم"},{"id":233,"name":"طالبی تازه","cal":34,"p":0.8,"c":8.2,"f":0.2,"category":"میوه","unit":"گرم"},{"id":234,"name":"انجیر تازه","cal":74,"p":0.8,"c":19.2,"f":0.3,"category":"میوه","unit":"گرم"},{"id":235,"name":"نارنگی تازه","cal":53,"p":0.8,"c":13.3,"f":0.3,"category":"میوه","unit":"گرم"},{"id":236,"name":"خرمالو تازه","cal":70,"p":0.6,"c":18.6,"f":0.2,"category":"میوه","unit":"گرم"},{"id":237,"name":"ماست چکیده پرچرب","cal":120,"p":7,"c":4,"f":8,"category":"لبنیات","unit":"گرم"},{"id":238,"name":"رایس‌کیک ساده","cal":387,"p":8,"c":81,"f":3,"category":"غلات","unit":"گرم"},{"id":239,"name":"ماست چکیده کم‌چرب","cal":80,"p":10,"c":5,"f":2,"category":"لبنیات","unit":"گرم"},{"id":240,"name":"لیمو شیرین تازه","cal":43,"p":1,"c":10,"f":0.2,"category":"میوه","unit":"گرم"},{"id":241,"name":"سینه مرغ","cal":103,"p":21,"c":0.5,"f":1.9,"category":"غلات","unit":"گرم"},{"id":242,"name":"سرلاک","cal":427,"p":15.5,"c":64.5,"f":12.5,"category":"غلات","unit":"گرم"},{"id":243,"name":"سبزی خوردن","cal":36,"p":2.2,"c":6,"f":0.5,"category":"سبزیجات","unit":"گرم"}];
+const recipes=[{"name":"دستور ۱ (نان + پنیر + گردو + خیار)","category":"breakfast","ingredients":[{"foodId":2,"amount":80,"unit":"گرم"},{"foodId":18,"amount":30,"unit":"گرم"},{"foodId":28,"amount":15,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"}]},{"name":"دستور ۲ (نان + پنیر + سبزی + گوجه + خیار)","category":"breakfast","ingredients":[{"foodId":2,"amount":80,"unit":"گرم"},{"foodId":18,"amount":30,"unit":"گرم"},{"foodId":243,"amount":30,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"}]},{"name":"دستور ۳ (تخم‌مرغ آب‌پز + نان + خیار + گوجه)","category":"breakfast","ingredients":[{"foodId":107,"amount":2,"unit":"عدد"},{"foodId":2,"amount":80,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}]},{"name":"دستور ۴ (املت گوجه‌فرنگی)","category":"breakfast","ingredients":[{"foodId":14,"amount":2,"unit":"عدد"},{"foodId":74,"amount":150,"unit":"گرم"},{"foodId":2,"amount":80,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}]},{"name":"اوتمیل (جو دوسر + شیر + موز)","category":"breakfast","ingredients":[{"foodId":6,"amount":40,"unit":"گرم"},{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":22,"amount":100,"unit":"گرم"},{"foodId":82,"amount":1,"unit":"گرم"}]},{"name":"دستور ۱ (برنج + مرغ + سالاد)","category":"lunch","ingredients":[{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":241,"amount":150,"unit":"گرم"},{"foodId":195,"amount":150,"unit":"گرم"}]},{"name":"دستور ۲ (عدس‌پلو + ماست + سالاد + روغن زیتون)","category":"lunch","ingredients":[{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":19,"amount":100,"unit":"گرم"},{"foodId":17,"amount":150,"unit":"گرم"},{"foodId":195,"amount":150,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}]},{"name":"دستور ۳ (شویدپلو + ماهی + خرما + سالاد)","category":"lunch","ingredients":[{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":199,"amount":25,"unit":"گرم"},{"foodId":12,"amount":180,"unit":"گرم"},{"foodId":33,"amount":2,"unit":"عدد"},{"foodId":195,"amount":150,"unit":"گرم"}]},{"name":"دستور ۴ (سیب‌زمینی + گوشت + سبزیجات)","category":"lunch","ingredients":[{"foodId":5,"amount":250,"unit":"گرم"},{"foodId":10,"amount":150,"unit":"گرم"},{"foodId":193,"amount":150,"unit":"گرم"},{"foodId":195,"amount":100,"unit":"گرم"}]},{"name":"دستور ۵ (لوبیاپلو)","category":"lunch","ingredients":[{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":130,"amount":100,"unit":"گرم"},{"foodId":11,"amount":120,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"},{"foodId":195,"amount":100,"unit":"گرم"}]},{"name":"دستور ۱ (سالاد الویه خانگی)","category":"dinner","ingredients":[{"foodId":107,"amount":1,"unit":"عدد"},{"foodId":5,"amount":150,"unit":"گرم"},{"foodId":241,"amount":100,"unit":"گرم"},{"foodId":193,"amount":100,"unit":"گرم"}]},{"name":"دستور ۲ (مرغ + سبزیجات)","category":"dinner","ingredients":[{"foodId":241,"amount":150,"unit":"گرم"},{"foodId":207,"amount":100,"unit":"گرم"},{"foodId":124,"amount":80,"unit":"گرم"},{"foodId":126,"amount":80,"unit":"گرم"},{"foodId":2,"amount":50,"unit":"گرم"}]},{"name":"دستور ۳ (املت قارچ)","category":"dinner","ingredients":[{"foodId":14,"amount":2,"unit":"عدد"},{"foodId":181,"amount":100,"unit":"گرم"},{"foodId":74,"amount":150,"unit":"گرم"},{"foodId":2,"amount":60,"unit":"گرم"}]},{"name":"میان‌وعده ۱ (ماست + میوه)","category":"snack","ingredients":[{"foodId":17,"amount":150,"unit":"گرم"},{"foodId":23,"amount":150,"unit":"گرم"},{"foodId":82,"amount":1,"unit":"گرم"}]},{"name":"میان‌وعده ۲ (شیر + مغزها + میوه)","category":"snack","ingredients":[{"foodId":16,"amount":200,"unit":"میلی‌لیتر"},{"foodId":27,"amount":15,"unit":"گرم"},{"foodId":22,"amount":100,"unit":"گرم"}]},{"name":"شیک کاهش وزن ۱","category":"snack","ingredients":[{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":49,"amount":150,"unit":"گرم"},{"foodId":69,"amount":100,"unit":"گرم"},{"foodId":6,"amount":20,"unit":"گرم"},{"foodId":82,"amount":1,"unit":"گرم"}]},{"name":"قبل تمرین ۱ (نان + موز)","category":"preworkout","ingredients":[{"foodId":2,"amount":60,"unit":"گرم"},{"foodId":22,"amount":100,"unit":"گرم"}]},{"name":"بعد تمرین ۱ (مرغ + سیب‌زمینی)","category":"postworkout","ingredients":[{"foodId":241,"amount":150,"unit":"گرم"},{"foodId":5,"amount":200,"unit":"گرم"},{"foodId":193,"amount":100,"unit":"گرم"}]},{"name":"معجون حجم ۱","category":"postworkout","ingredients":[{"foodId":16,"amount":300,"unit":"میلی‌لیتر"},{"foodId":29,"amount":20,"unit":"گرم"},{"foodId":6,"amount":50,"unit":"گرم"},{"foodId":22,"amount":100,"unit":"گرم"},{"foodId":147,"amount":20,"unit":"گرم"},{"foodId":156,"amount":5,"unit":"گرم"},{"foodId":33,"amount":2,"unit":"عدد"},{"foodId":242,"amount":30,"unit":"گرم"}]},{"name":"معجون حجم ۲","category":"postworkout","ingredients":[{"foodId":16,"amount":300,"unit":"میلی‌لیتر"},{"foodId":6,"amount":60,"unit":"گرم"},{"foodId":22,"amount":100,"unit":"گرم"},{"foodId":49,"amount":150,"unit":"گرم"},{"foodId":29,"amount":15,"unit":"گرم"},{"foodId":32,"amount":10,"unit":"گرم"},{"foodId":28,"amount":10,"unit":"گرم"}]},{"name":"شیک کاهش وزن ۲","category":"bedtime","ingredients":[{"foodId":16,"amount":200,"unit":"میلی‌لیتر"},{"foodId":49,"amount":200,"unit":"گرم"},{"foodId":22,"amount":50,"unit":"گرم"},{"foodId":173,"amount":5,"unit":"گرم"},{"foodId":6,"amount":15,"unit":"گرم"}]},{"name":"کوکو سبزی","category":"dinner","ingredients":[{"foodId":14,"amount":2,"unit":"عدد"},{"foodId":243,"amount":150,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}]},{"name":"عدس‌پلو","category":"lunch","ingredients":[{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":19,"amount":100,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}]},{"name":"سبزی‌پلو","category":"lunch","ingredients":[{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":243,"amount":40,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}]}];
+const categoryNames={breakfast:'صبحانه',lunch:'ناهار',dinner:'شام',snack:'میان‌وعده',bedtime:'قبل خواب',preworkout:'قبل تمرین',postworkout:'بعد تمرین'};
+const names=['صبحانه','میان‌وعده صبح','ناهار','میان‌وعده عصر','شام','قبل خواب','قبل تمرین','بعد تمرین'];
+const state=names.map(name=>({name,active:[1],selected:1,open:false,options:{1:{rows:[],target:0}}}));
+
+/* Five coach-owned nutrition templates stored in Supabase */
+const nutritionTemplateDefinitions=[
+ {id:'weight-loss-severe',name:'کاهش وزن شدید'},
+ {id:'weight-loss-normal',name:'کاهش وزن معمولی'},
+ {id:'fitness-maintenance',name:'تناسب اندام'},
+ {id:'weight-gain-normal',name:'افزایش وزن معمولی'},
+ {id:'weight-gain-severe',name:'افزایش وزن شدید'}
+];
+const builtInSevereWeightLossTemplate={"version":1,"state":[{"name":"صبحانه","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":3,"amount":2,"unit":"کف دست","gramsPerUnit":30},{"foodId":18,"amount":30,"unit":"گرم"},{"foodId":28,"amount":4,"unit":"عدد","gramsPerUnit":4},{"foodId":73,"amount":100,"unit":"گرم"}],"target":329.6},"2":{"rows":[{"foodId":2,"amount":2,"unit":"کف دست","gramsPerUnit":30},{"foodId":18,"amount":30,"unit":"گرم"},{"foodId":243,"amount":30,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"}],"target":244.2},"3":{"rows":[{"foodId":15,"amount":3,"unit":"عدد","gramsPerUnit":33},{"foodId":2,"amount":1,"unit":"کف دست","gramsPerUnit":30},{"foodId":73,"amount":100,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}],"target":162.2},"4":{"rows":[{"foodId":6,"amount":40,"unit":"گرم"},{"foodId":16,"amount":150,"unit":"میلی‌لیتر"},{"foodId":22,"amount":70,"unit":"گرم"},{"foodId":82,"amount":1,"unit":"گرم"}],"target":283.4}}},{"name":"میان‌وعده صبح","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":41,"amount":1,"unit":"لیوان","gramsPerUnit":240},{"foodId":34,"amount":5,"unit":"عدد","gramsPerUnit":0.5},{"foodId":23,"amount":100,"unit":"گرم"}],"target":61.9},"2":{"rows":[{"foodId":42,"amount":1,"unit":"لیوان","gramsPerUnit":240},{"foodId":8,"amount":100,"unit":"گرم"},{"foodId":188,"amount":100,"unit":"گرم"}],"target":186.8}}},{"name":"ناهار","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":1,"amount":80,"unit":"گرم"},{"foodId":241,"amount":150,"unit":"گرم"},{"foodId":195,"amount":150,"unit":"گرم"}],"target":288.5},"2":{"rows":[{"foodId":1,"amount":80,"unit":"گرم"},{"foodId":199,"amount":30,"unit":"گرم"},{"foodId":12,"amount":180,"unit":"گرم"},{"foodId":33,"amount":1,"unit":"عدد","gramsPerUnit":8},{"foodId":193,"amount":150,"unit":"گرم"}],"target":447},"3":{"rows":[{"foodId":193,"amount":100,"unit":"گرم"},{"foodId":201,"amount":150,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}],"target":354.2},"4":{"rows":[{"foodId":98,"amount":120,"unit":"گرم"},{"foodId":3,"amount":2,"unit":"کف دست","gramsPerUnit":30},{"foodId":243,"amount":100,"unit":"گرم"}],"target":510.6}}},{"name":"میان‌وعده عصر","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":191,"amount":100,"unit":"گرم"},{"foodId":15,"amount":2,"unit":"عدد","gramsPerUnit":33},{"foodId":27,"amount":5,"unit":"عدد","gramsPerUnit":1.2}],"target":101.1},"2":{"rows":[{"foodId":23,"amount":100,"unit":"گرم"},{"foodId":17,"amount":100,"unit":"گرم"}],"target":115}}},{"name":"شام","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":241,"amount":150,"unit":"گرم"},{"foodId":207,"amount":100,"unit":"گرم"},{"foodId":124,"amount":80,"unit":"گرم"},{"foodId":126,"amount":80,"unit":"گرم"},{"foodId":2,"amount":1,"unit":"کف دست","gramsPerUnit":30}],"target":304.8},"2":{"rows":[{"foodId":19,"amount":100,"unit":"گرم"},{"foodId":243,"amount":1,"unit":"بشقاب","gramsPerUnit":100},{"foodId":3,"amount":2,"unit":"کف دست","gramsPerUnit":30}],"target":353},"3":{"rows":[{"foodId":8,"amount":100,"unit":"گرم"},{"foodId":5,"amount":70,"unit":"گرم"},{"foodId":195,"amount":100,"unit":"گرم"}],"target":245.9},"4":{"rows":[{"foodId":107,"amount":2,"unit":"عدد","gramsPerUnit":50},{"foodId":2,"amount":50,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}],"target":317.5}}},{"name":"قبل خواب","active":[1],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":27,"amount":5,"unit":"عدد","gramsPerUnit":1.2}],"target":34.7}}},{"name":"قبل تمرین","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":45,"amount":1,"unit":"لیوان","gramsPerUnit":240},{"foodId":22,"amount":50,"unit":"گرم"},{"foodId":29,"amount":1,"unit":"قاشق غذاخوری","gramsPerUnit":15}],"target":137.5},"2":{"rows":[],"target":0}}},{"name":"بعد تمرین","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":49,"amount":150,"unit":"گرم"},{"foodId":26,"amount":5,"unit":"عدد","gramsPerUnit":5},{"foodId":6,"amount":20,"unit":"گرم"},{"foodId":82,"amount":1,"unit":"گرم"}],"target":302.8},"2":{"rows":[{"foodId":241,"amount":100,"unit":"گرم"},{"foodId":5,"amount":70,"unit":"گرم"},{"foodId":193,"amount":100,"unit":"گرم"}],"target":188.9}}}],"plan":{"title":"کاهش وزن شدید","daily_calories":"1636.9","protein_target":"132.7","carbs_target":"170.2","fat_target":"47.9"}};
+const builtInNormalWeightLossTemplate={"version":1,"state":[{"name":"صبحانه","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":107,"amount":2,"unit":"عدد","gramsPerUnit":50},{"foodId":3,"amount":2,"unit":"کف دست","gramsPerUnit":30},{"foodId":73,"amount":50,"unit":"گرم"},{"foodId":74,"amount":50,"unit":"گرم"}],"target":0},"2":{"rows":[{"foodId":18,"amount":40,"unit":"گرم"},{"foodId":28,"amount":4,"unit":"عدد","gramsPerUnit":4},{"foodId":2,"amount":2,"unit":"کف دست","gramsPerUnit":30},{"foodId":243,"amount":30,"unit":"گرم"}],"target":0},"3":{"rows":[{"foodId":6,"amount":40,"unit":"گرم"},{"foodId":16,"amount":200,"unit":"میلی‌لیتر"},{"foodId":22,"amount":60,"unit":"گرم"}],"target":0},"4":{"rows":[{"foodId":107,"amount":1,"unit":"عدد","gramsPerUnit":50},{"foodId":15,"amount":2,"unit":"عدد","gramsPerUnit":33},{"foodId":204,"amount":2,"unit":"عدد","gramsPerUnit":30},{"foodId":73,"amount":100,"unit":"گرم"}],"target":0}}},{"name":"میان‌وعده صبح","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":23,"amount":1,"unit":"عدد","gramsPerUnit":160},{"foodId":27,"amount":10,"unit":"عدد","gramsPerUnit":1.2}],"target":0},"2":{"rows":[{"foodId":24,"amount":1,"unit":"عدد","gramsPerUnit":150},{"foodId":17,"amount":100,"unit":"گرم"}],"target":0}}},{"name":"ناهار","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":150,"unit":"گرم"},{"foodId":1,"amount":100,"unit":"گرم"},{"foodId":188,"amount":150,"unit":"گرم"}],"target":0},"2":{"rows":[{"foodId":12,"amount":150,"unit":"گرم"},{"foodId":5,"amount":150,"unit":"گرم"},{"foodId":193,"amount":100,"unit":"گرم"}],"target":0},"3":{"rows":[{"foodId":10,"amount":120,"unit":"گرم"},{"foodId":1,"amount":100,"unit":"گرم"},{"foodId":188,"amount":150,"unit":"گرم"}],"target":0},"4":{"rows":[{"foodId":19,"amount":150,"unit":"گرم"},{"foodId":17,"amount":100,"unit":"گرم"},{"foodId":2,"amount":2,"unit":"کف دست","gramsPerUnit":30}],"target":0}}},{"name":"میان‌وعده عصر","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":22,"amount":100,"unit":"گرم"},{"foodId":40,"amount":200,"unit":"میلی‌لیتر"},{"foodId":34,"amount":5,"unit":"عدد","gramsPerUnit":0.5}],"target":0},"2":{"rows":[{"foodId":16,"amount":240,"unit":"میلی‌لیتر"},{"foodId":33,"amount":2,"unit":"عدد","gramsPerUnit":8}],"target":0}}},{"name":"شام","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":120,"unit":"گرم"},{"foodId":76,"amount":70,"unit":"گرم"},{"foodId":77,"amount":50,"unit":"گرم"},{"foodId":128,"amount":30,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}],"target":0},"2":{"rows":[{"foodId":107,"amount":2,"unit":"عدد","gramsPerUnit":50},{"foodId":77,"amount":100,"unit":"گرم"},{"foodId":126,"amount":50,"unit":"گرم"},{"foodId":2,"amount":2,"unit":"کف دست","gramsPerUnit":30}],"target":0},"3":{"rows":[{"foodId":19,"amount":150,"unit":"گرم"},{"foodId":17,"amount":100,"unit":"گرم"},{"foodId":2,"amount":2,"unit":"کف دست","gramsPerUnit":30}],"target":0}}},{"name":"قبل خواب","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":27,"amount":5,"unit":"عدد","gramsPerUnit":1.2}],"target":0},"2":{"rows":[{"foodId":16,"amount":240,"unit":"میلی‌لیتر"}],"target":0}}},{"name":"قبل تمرین","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":22,"amount":100,"unit":"گرم"}],"target":0},"2":{"rows":[{"foodId":54,"amount":1,"unit":"عدد","gramsPerUnit":30},{"foodId":32,"amount":1,"unit":"قاشق مرباخوری","gramsPerUnit":14}],"target":0}}},{"name":"بعد تمرین","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":80,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"}],"target":0},"2":{"rows":[{"foodId":107,"amount":2,"unit":"عدد","gramsPerUnit":50},{"foodId":75,"amount":50,"unit":"گرم"}],"target":0}}}],"plan":{"title":"کاهش وزن معمولی","daily_calories":null,"protein_target":null,"carbs_target":null,"fat_target":null}};
+const builtInWeightGainSevereTemplate={"version":1,"state":[{"name":"صبحانه","active":[1,2,3,5],"selected":1,"open":false,"options":{"1":{"name":"املت تخم‌مرغ، نان و پنیر","rows":[{"foodId":14,"amount":150,"unit":"گرم"},{"foodId":74,"amount":150,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"},{"foodId":2,"amount":120,"unit":"گرم"},{"foodId":18,"amount":30,"unit":"گرم"}],"target":0},"2":{"name":"تخم‌مرغ، سیب‌زمینی و نان","rows":[{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":5,"amount":250,"unit":"گرم"},{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}],"target":0},"3":{"name":"اوتمیل شیر، موز و خرما","rows":[{"foodId":48,"amount":250,"unit":"میلی‌لیتر"},{"foodId":6,"amount":70,"unit":"گرم"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":33,"amount":30,"unit":"گرم"},{"foodId":29,"amount":20,"unit":"گرم"}],"target":0},"5":{"name":"نیمرو و سیب‌زمینی","rows":[{"foodId":14,"amount":150,"unit":"گرم"},{"foodId":5,"amount":200,"unit":"گرم"},{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"}],"target":0}}},{"name":"میان‌وعده صبح","active":[2,4,5],"selected":2,"open":false,"options":{"2":{"name":"نان با کره بادام‌زمینی و عسل","rows":[{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":29,"amount":25,"unit":"گرم"},{"foodId":32,"amount":20,"unit":"گرم"},{"foodId":48,"amount":200,"unit":"میلی‌لیتر"}],"target":0},"4":{"name":"ساندویچ تخم‌مرغ و سیب‌زمینی","rows":[{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":5,"amount":100,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}],"target":0},"5":{"name":"شیک شیر، موز، ارده و خرما","rows":[{"foodId":48,"amount":300,"unit":"میلی‌لیتر"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":157,"amount":20,"unit":"گرم"},{"foodId":33,"amount":30,"unit":"گرم"}],"target":0}}},{"name":"ناهار","active":[1,2,3,5],"selected":1,"open":false,"options":{"1":{"name":"چلو مرغ","rows":[{"foodId":1,"amount":300,"unit":"گرم"},{"foodId":8,"amount":150,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"},{"foodId":109,"amount":150,"unit":"گرم"}],"target":0},"2":{"name":"عدس‌پلو با گوشت و کشمش","rows":[{"foodId":1,"amount":250,"unit":"گرم"},{"foodId":19,"amount":100,"unit":"گرم"},{"foodId":11,"amount":100,"unit":"گرم"},{"foodId":34,"amount":20,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"}],"target":0},"3":{"name":"ماکارونی با گوشت چرخ‌کرده","rows":[{"foodId":7,"amount":300,"unit":"گرم"},{"foodId":11,"amount":120,"unit":"گرم"},{"foodId":166,"amount":20,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"}],"target":0},"5":{"name":"برنج، سیب‌زمینی و تخم‌مرغ","rows":[{"foodId":1,"amount":250,"unit":"گرم"},{"foodId":5,"amount":200,"unit":"گرم"},{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"}],"target":0}}},{"name":"میان‌وعده عصر","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"name":"معجون حجم شیر، موز و خرما","rows":[{"foodId":48,"amount":300,"unit":"میلی‌لیتر"},{"foodId":22,"amount":150,"unit":"گرم"},{"foodId":33,"amount":30,"unit":"گرم"},{"foodId":6,"amount":40,"unit":"گرم"},{"foodId":29,"amount":20,"unit":"گرم"}],"target":0},"2":{"name":"ساندویچ سیب‌زمینی و تخم‌مرغ","rows":[{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":5,"amount":200,"unit":"گرم"},{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}],"target":0},"3":{"name":"کیک خانگی جو دوسر و موز","rows":[{"foodId":6,"amount":50,"unit":"گرم"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":14,"amount":50,"unit":"گرم"},{"foodId":48,"amount":150,"unit":"میلی‌لیتر"},{"foodId":32,"amount":15,"unit":"گرم"}],"target":0},"4":{"name":"ماست، موز، عسل و گردو","rows":[{"foodId":109,"amount":200,"unit":"گرم"},{"foodId":32,"amount":20,"unit":"گرم"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":28,"amount":15,"unit":"گرم"}],"target":0}}},{"name":"شام","active":[1,2],"selected":1,"open":false,"options":{"1":{"name":"ماکارونی با گوشت چرخ‌کرده","rows":[{"foodId":7,"amount":250,"unit":"گرم"},{"foodId":11,"amount":100,"unit":"گرم"},{"foodId":166,"amount":20,"unit":"گرم"},{"foodId":30,"amount":10,"unit":"گرم"}],"target":0},"2":{"name":"برنج و مرغ با سیب‌زمینی","rows":[{"foodId":1,"amount":250,"unit":"گرم"},{"foodId":8,"amount":130,"unit":"گرم"},{"foodId":5,"amount":150,"unit":"گرم"},{"foodId":30,"amount":5,"unit":"گرم"}],"target":0}}},{"name":"قبل خواب","active":[1,5,6],"selected":1,"open":false,"options":{"1":{"name":"شیک شیر، موز، جو دوسر و کره بادام‌زمینی","rows":[{"foodId":48,"amount":250,"unit":"میلی‌لیتر"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":6,"amount":30,"unit":"گرم"},{"foodId":29,"amount":20,"unit":"گرم"}],"target":0},"5":{"name":"شیک شیر، موز، جو دوسر و کشمش","rows":[{"foodId":48,"amount":250,"unit":"میلی‌لیتر"},{"foodId":22,"amount":100,"unit":"گرم"},{"foodId":6,"amount":30,"unit":"گرم"},{"foodId":34,"amount":20,"unit":"گرم"}],"target":0},"6":{"name":"معجون شیر، موز، خرما و کره بادام‌زمینی","rows":[{"foodId":48,"amount":250,"unit":"میلی‌لیتر"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":33,"amount":30,"unit":"گرم"},{"foodId":29,"amount":15,"unit":"گرم"}],"target":0}}},{"name":"قبل تمرین","active":[3,6],"selected":3,"open":false,"options":{"3":{"name":"سیب‌زمینی، تخم‌مرغ و نان","rows":[{"foodId":5,"amount":200,"unit":"گرم"},{"foodId":14,"amount":50,"unit":"گرم"},{"foodId":2,"amount":40,"unit":"گرم"}],"target":0},"6":{"name":"اوتمیل سبک موز و عسل","rows":[{"foodId":48,"amount":200,"unit":"میلی‌لیتر"},{"foodId":6,"amount":40,"unit":"گرم"},{"foodId":22,"amount":80,"unit":"گرم"},{"foodId":32,"amount":10,"unit":"گرم"}],"target":0}}},{"name":"بعد تمرین","active":[1,2,3,4,6],"selected":1,"open":false,"options":{"1":{"name":"معجون حجم بعد تمرین","rows":[{"foodId":48,"amount":350,"unit":"میلی‌لیتر"},{"foodId":22,"amount":150,"unit":"گرم"},{"foodId":33,"amount":40,"unit":"گرم"},{"foodId":6,"amount":50,"unit":"گرم"},{"foodId":29,"amount":20,"unit":"گرم"}],"target":0},"2":{"name":"شیک شیر، موز، عسل، جو دوسر و ماست","rows":[{"foodId":48,"amount":300,"unit":"میلی‌لیتر"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":32,"amount":15,"unit":"گرم"},{"foodId":6,"amount":30,"unit":"گرم"},{"foodId":109,"amount":100,"unit":"گرم"}],"target":0},"3":{"name":"شیک شیر، موز، ارده و خرما","rows":[{"foodId":48,"amount":300,"unit":"میلی‌لیتر"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":157,"amount":25,"unit":"گرم"},{"foodId":33,"amount":30,"unit":"گرم"}],"target":0},"4":{"name":"شیک شیر، موز، کره بادام‌زمینی و بیسکویت","rows":[{"foodId":48,"amount":300,"unit":"میلی‌لیتر"},{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":29,"amount":30,"unit":"گرم"},{"foodId":162,"amount":30,"unit":"گرم"}],"target":0},"6":{"name":"ساندویچ تخم‌مرغ و سیب‌زمینی با شیرموز","rows":[{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":5,"amount":150,"unit":"گرم"},{"foodId":48,"amount":200,"unit":"میلی‌لیتر"},{"foodId":22,"amount":100,"unit":"گرم"}],"target":0}}}],"plan":{"title":"افزایش وزن شدید","daily_calories":null,"protein_target":null,"carbs_target":null,"fat_target":null}};
+let nutritionTemplateCache={};
+let nutritionTemplatesBusy=false;
+let nutritionTemplateEditingId=null;
+let nutritionTemplateLoadAttempts=0;
+let nutritionTemplateLoadTimer=null;
+const builtInWeightGainNormalTemplate={"version":1,"state":[{"name":"صبحانه","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":14,"amount":100,"unit":"گرم","recipeName":"املت مقوی"},{"foodId":74,"amount":100,"unit":"گرم","recipeName":"املت مقوی"},{"foodId":30,"amount":5,"unit":"گرم","recipeName":"املت مقوی"},{"foodId":2,"amount":90,"unit":"گرم","recipeName":"املت مقوی"}],"target":0,"name":"املت مقوی"},"2":{"rows":[{"foodId":6,"amount":60,"unit":"گرم","recipeName":"اوتمیل افزایش وزن"},{"foodId":16,"amount":250,"unit":"میلی‌لیتر","recipeName":"اوتمیل افزایش وزن"},{"foodId":22,"amount":120,"unit":"گرم","recipeName":"اوتمیل افزایش وزن"},{"foodId":29,"amount":15,"unit":"گرم","recipeName":"اوتمیل افزایش وزن"},{"foodId":32,"amount":10,"unit":"گرم","recipeName":"اوتمیل افزایش وزن"}],"target":0,"name":"اوتمیل افزایش وزن"},"3":{"rows":[{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":18,"amount":30,"unit":"گرم"},{"foodId":2,"amount":90,"unit":"گرم"},{"foodId":28,"amount":10,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}],"target":0,"name":"نان و تخم‌مرغ و پنیر"}}},{"name":"میان‌وعده اول","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":29,"amount":15,"unit":"گرم"}],"target":0,"name":"شیرموز و کره بادام‌زمینی"},"2":{"rows":[{"foodId":49,"amount":170,"unit":"گرم"},{"foodId":34,"amount":20,"unit":"گرم"},{"foodId":28,"amount":10,"unit":"گرم"}],"target":0,"name":"ماست یونانی با کشمش و گردو"},"3":{"rows":[{"foodId":23,"amount":150,"unit":"گرم"},{"foodId":27,"amount":20,"unit":"گرم"},{"foodId":2,"amount":40,"unit":"گرم"}],"target":0,"name":"سیب، بادام و نان"},"4":{"rows":[{"foodId":54,"amount":60,"unit":"گرم"},{"foodId":18,"amount":30,"unit":"گرم"},{"foodId":16,"amount":200,"unit":"میلی‌لیتر"}],"target":0,"name":"ساندویچ پنیر و شیر"}}},{"name":"ناهار","active":[1,2,3,4,5],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":150,"unit":"گرم"},{"foodId":1,"amount":220,"unit":"گرم"},{"foodId":193,"amount":150,"unit":"گرم"}],"target":0,"name":"مرغ و برنج"},"2":{"rows":[{"foodId":10,"amount":130,"unit":"گرم"},{"foodId":1,"amount":200,"unit":"گرم"},{"foodId":195,"amount":150,"unit":"گرم"}],"target":0,"name":"گوشت و برنج"},"3":{"rows":[{"foodId":12,"amount":150,"unit":"گرم"},{"foodId":5,"amount":250,"unit":"گرم"},{"foodId":193,"amount":150,"unit":"گرم"}],"target":0,"name":"ماهی و سیب‌زمینی"},"4":{"rows":[{"foodId":19,"amount":180,"unit":"گرم"},{"foodId":1,"amount":180,"unit":"گرم"},{"foodId":17,"amount":100,"unit":"گرم"}],"target":0,"name":"عدس‌پلو با ماست"},"5":{"rows":[{"foodId":7,"amount":200,"unit":"گرم"},{"foodId":11,"amount":85,"unit":"گرم"}],"target":0,"name":"ماکارونی با گوشت چرخ‌کرده"}}},{"name":"میان‌وعده دوم","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":18,"amount":40,"unit":"گرم"},{"foodId":54,"amount":60,"unit":"گرم"},{"foodId":23,"amount":100,"unit":"گرم"}],"target":0,"name":"نان و پنیر و میوه"},"2":{"rows":[{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":33,"amount":25,"unit":"گرم"},{"foodId":27,"amount":10,"unit":"گرم"}],"target":0,"name":"شیر و خرما و بادام"}}},{"name":"قبل تمرین","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":42,"amount":150,"unit":"میلی‌لیتر"}],"target":0,"name":"موز و قهوه"},"2":{"rows":[{"foodId":54,"amount":60,"unit":"گرم"},{"foodId":32,"amount":15,"unit":"گرم"}],"target":0,"name":"نان تست با عسل"},"3":{"rows":[{"foodId":5,"amount":180,"unit":"گرم"},{"foodId":16,"amount":200,"unit":"میلی‌لیتر"}],"target":0,"name":"سیب‌زمینی و شیر"}}},{"name":"بعد تمرین","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":120,"unit":"گرم"},{"foodId":1,"amount":180,"unit":"گرم"}],"target":0,"name":"مرغ و برنج"},"2":{"rows":[{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":54,"amount":80,"unit":"گرم"},{"foodId":16,"amount":200,"unit":"میلی‌لیتر"}],"target":0,"name":"تخم‌مرغ و نان و شیر"},"3":{"rows":[{"foodId":46,"amount":25,"unit":"گرم"},{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":22,"amount":100,"unit":"گرم"}],"target":0,"name":"شیک پروتئین و موز"},"4":{"rows":[{"foodId":10,"amount":120,"unit":"گرم"},{"foodId":5,"amount":220,"unit":"گرم"}],"target":0,"name":"گوشت و سیب‌زمینی"}}},{"name":"شام","active":[1,2,3,4,5],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":130,"unit":"گرم"},{"foodId":1,"amount":180,"unit":"گرم"},{"foodId":193,"amount":150,"unit":"گرم"}],"target":0,"name":"مرغ و برنج و سالاد"},"2":{"rows":[{"foodId":10,"amount":120,"unit":"گرم"},{"foodId":2,"amount":100,"unit":"گرم"},{"foodId":195,"amount":150,"unit":"گرم"}],"target":0,"name":"گوشت و نان و سالاد"},"3":{"rows":[{"foodId":12,"amount":150,"unit":"گرم"},{"foodId":1,"amount":160,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}],"target":0,"name":"ماهی و برنج"},"4":{"rows":[{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":5,"amount":200,"unit":"گرم"},{"foodId":73,"amount":100,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}],"target":0,"name":"املت و سیب‌زمینی"},"5":{"rows":[{"foodId":19,"amount":180,"unit":"گرم"},{"foodId":54,"amount":60,"unit":"گرم"},{"foodId":17,"amount":100,"unit":"گرم"}],"target":0,"name":"عدسی و نان و ماست"}}},{"name":"قبل خواب","active":[1,2],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":16,"amount":250,"unit":"میلی‌لیتر"},{"foodId":28,"amount":10,"unit":"گرم"}],"target":0,"name":"شیر و گردو"},"2":{"rows":[{"foodId":49,"amount":170,"unit":"گرم"},{"foodId":33,"amount":15,"unit":"گرم"},{"foodId":27,"amount":10,"unit":"گرم"}],"target":0,"name":"ماست یونانی با خرما و بادام"}}}],"plan":{"title":"افزایش وزن معمولی","daily_calories":null,"protein_target":null,"carbs_target":null,"fat_target":null}};
+const builtInFitnessTemplate={"version":1,"state":[{"name":"صبحانه","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":2,"amount":60,"unit":"گرم"},{"foodId":73,"amount":75,"unit":"گرم"},{"foodId":74,"amount":75,"unit":"گرم"}],"target":323.2},"2":{"rows":[{"foodId":14,"amount":100,"unit":"گرم","recipeName":"املت"},{"foodId":74,"amount":100,"unit":"گرم","recipeName":"املت"},{"foodId":30,"amount":5,"unit":"گرم","recipeName":"املت"},{"foodId":54,"amount":60,"unit":"گرم","recipeName":"املت"}],"target":353.4,"name":"املت"},"3":{"rows":[{"foodId":6,"amount":40,"unit":"گرم","recipeName":"اوتمیل جو دوسر"},{"foodId":16,"amount":200,"unit":"میلی‌لیتر","recipeName":"اوتمیل جو دوسر"},{"foodId":22,"amount":100,"unit":"گرم","recipeName":"اوتمیل جو دوسر"},{"foodId":82,"amount":2,"unit":"گرم","recipeName":"اوتمیل جو دوسر"}],"target":333.5,"name":"اوتمیل جو دوسر"},"4":{"rows":[{"foodId":18,"amount":40,"unit":"گرم"},{"foodId":28,"amount":10,"unit":"گرم"},{"foodId":2,"amount":60,"unit":"گرم"},{"foodId":243,"amount":100,"unit":"گرم"}],"target":316.8}}},{"name":"میان‌وعده صبح","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":23,"amount":150,"unit":"گرم"},{"foodId":27,"amount":10,"unit":"عدد","gramsPerUnit":1.2}],"target":147.5},"2":{"rows":[{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":16,"amount":200,"unit":"میلی‌لیتر"}],"target":190.8},"3":{"rows":[{"foodId":16,"amount":200,"unit":"میلی‌لیتر"},{"foodId":25,"amount":100,"unit":"گرم"}],"target":145}}},{"name":"ناهار","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":150,"unit":"گرم"},{"foodId":1,"amount":150,"unit":"گرم"},{"foodId":195,"amount":150,"unit":"گرم"}],"target":472.5},"2":{"rows":[{"foodId":10,"amount":130,"unit":"گرم"},{"foodId":1,"amount":150,"unit":"گرم"},{"foodId":193,"amount":150,"unit":"گرم"}],"target":514.6},"3":{"rows":[{"foodId":12,"amount":150,"unit":"گرم"},{"foodId":5,"amount":180,"unit":"گرم"},{"foodId":195,"amount":100,"unit":"گرم"}],"target":401.6},"4":{"rows":[{"foodId":8,"amount":150,"unit":"گرم"},{"foodId":1,"amount":150,"unit":"گرم"},{"foodId":74,"amount":100,"unit":"گرم"}],"target":460.5}}},{"name":"میان‌وعده عصر","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":49,"amount":150,"unit":"گرم"},{"foodId":28,"amount":10,"unit":"گرم"}],"target":174.9},"2":{"rows":[{"foodId":23,"amount":150,"unit":"گرم"},{"foodId":29,"amount":15,"unit":"گرم"}],"target":166.2},"3":{"rows":[{"foodId":18,"amount":40,"unit":"گرم"},{"foodId":54,"amount":40,"unit":"گرم"}],"target":158.8}}},{"name":"شام","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":130,"unit":"گرم"},{"foodId":193,"amount":200,"unit":"گرم"}],"target":264.5},"2":{"rows":[{"foodId":12,"amount":150,"unit":"گرم"},{"foodId":195,"amount":200,"unit":"گرم"}],"target":265},"3":{"rows":[{"foodId":19,"amount":200,"unit":"گرم"},{"foodId":54,"amount":40,"unit":"گرم"}],"target":330.8}}},{"name":"قبل خواب","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":16,"amount":200,"unit":"میلی‌لیتر"},{"foodId":82,"amount":2,"unit":"گرم"}],"target":88.9},"2":{"rows":[{"foodId":17,"amount":150,"unit":"گرم"},{"foodId":28,"amount":10,"unit":"گرم"}],"target":159.9},"3":{"rows":[{"foodId":115,"amount":200,"unit":"میلی‌لیتر"}],"target":104}}},{"name":"قبل تمرین","active":[1,2,3,4],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":22,"amount":120,"unit":"گرم"},{"foodId":42,"amount":150,"unit":"میلی‌لیتر"}],"target":109.8},"2":{"rows":[{"foodId":54,"amount":40,"unit":"گرم"},{"foodId":32,"amount":15,"unit":"گرم"}],"target":144.4},"3":{"rows":[{"foodId":5,"amount":150,"unit":"گرم"},{"foodId":40,"amount":150,"unit":"میلی‌لیتر"}],"target":132},"4":{"rows":[{"foodId":22,"amount":100,"unit":"گرم"},{"foodId":238,"amount":18,"unit":"گرم"}],"target":158.7}}},{"name":"بعد تمرین","active":[1,2,3],"selected":1,"open":false,"options":{"1":{"rows":[{"foodId":8,"amount":100,"unit":"گرم"},{"foodId":1,"amount":100,"unit":"گرم"}],"target":295},"2":{"rows":[{"foodId":14,"amount":100,"unit":"گرم"},{"foodId":54,"amount":60,"unit":"گرم"}],"target":291.2},"3":{"rows":[{"foodId":10,"amount":130,"unit":"گرم"},{"foodId":5,"amount":180,"unit":"گرم"}],"target":438.7}}}],"plan":{"title":"تناسب اندام","daily_calories":null,"protein_target":null,"carbs_target":null,"fat_target":null}};
+function nutritionTemplateClient(){
+ const client=window.parent&&window.parent.AUTH_SUPABASE;
+ if(!client||typeof client.from!=='function')throw new Error('اتصال امن دیتابیس در پنل مربی هنوز در حال آماده‌شدن است.');
+ return client;
+}
+function nutritionTemplateHasFood(plan){
+ return Array.isArray(plan)&&plan.some(m=>m&&m.options&&Object.values(m.options).some(o=>o&&Array.isArray(o.rows)&&o.rows.length));
+}
+
+/* Local-only autosave for coach template drafts. This never writes trainee records. */
+const nutritionDraftStorageKey='fitness-seh-galeh:coach-nutrition-template-draft:v1';
+let nutritionDraftTimer=null;
+function persistNutritionDraft(){
+ if(!nutritionTemplateEditingId)return;
+ try{
+  const payload={version:1,templateId:nutritionTemplateEditingId,savedAt:Date.now(),
+   state:JSON.parse(JSON.stringify(state)),
+   plan:{title:document.getElementById('planTitle')?.value||'',
+    daily_calories:document.getElementById('targetCaloriesInput')?.value||'',
+    protein_target:document.getElementById('targetProteinInput')?.value||'',
+    carbs_target:document.getElementById('targetCarbsInput')?.value||'',
+    fat_target:document.getElementById('targetFatInput')?.value||''}};
+  localStorage.setItem(nutritionDraftStorageKey,JSON.stringify(payload));
+ }catch(e){console.warn('Nutrition draft autosave failed',e)}
+}
+function scheduleNutritionDraftSave(){
+ if(!nutritionTemplateEditingId)return;
+ clearTimeout(nutritionDraftTimer);
+ nutritionDraftTimer=setTimeout(persistNutritionDraft,180);
+}
+function restoreNutritionDraft(){
+ try{
+  const raw=localStorage.getItem(nutritionDraftStorageKey);if(!raw)return;
+  const d=JSON.parse(raw);
+  if(!d||d.version!==1||!nutritionTemplateDefinitions.some(x=>x.id===d.templateId)||!Array.isArray(d.state)||!nutritionTemplateHasFood(d.state))return;
+  state.splice(0,state.length,...JSON.parse(JSON.stringify(d.state)));
+  nutritionTemplateEditingId=d.templateId;
+  const p=d.plan||{};
+  const title=document.getElementById('planTitle');if(title)title.value=p.title||'';
+  syncTargetFields({daily_calories:p.daily_calories,protein_target:p.protein_target,carbs_target:p.carbs_target,fat_target:p.fat_target});
+  renderNutritionTemplateCards();
+  notify('پیش‌نویس ذخیره‌شده الگوی غذایی بازیابی شد.');
+ }catch(e){console.warn('Nutrition draft restore failed',e)}
+}
+window.addEventListener('pagehide',persistNutritionDraft);
+document.addEventListener('input',function(e){
+ if(e.target&&['planTitle','targetCaloriesInput','targetProteinInput','targetCarbsInput','targetFatInput'].includes(e.target.id))scheduleNutritionDraftSave();
+});
+function startNutritionTemplate(id){
+ const def=nutritionTemplateDefinitions.find(x=>x.id===id);if(!def)return;
+ const row=nutritionTemplateCache[id],data=row&&row.template_data;
+ if(nutritionTemplateHasFood(state)&&!confirm('محتوای فعلی برنامه‌ساز جایگزین می‌شود. اگر لازم است ابتدا آن را در کارت خودش ذخیره کن. ادامه می‌دهی؟'))return;
+ nutritionTemplateEditingId=id;
+ if(data&&Array.isArray(data.state)){
+  state.splice(0,state.length,...JSON.parse(JSON.stringify(data.state)));
+  const p=data.plan||{};
+  syncTargetFields({daily_calories:p.daily_calories,protein_target:p.protein_target,carbs_target:p.carbs_target,fat_target:p.fat_target});
+ }else{
+  state.forEach(m=>{m.active=[1];m.selected=1;m.open=false;m.options={1:{rows:[],target:0}}});
+  syncTargetFields({daily_calories:'',protein_target:'',carbs_target:'',fat_target:''});
+ }
+ document.getElementById('planTitle').value=def.name;
+ targetManualDirty=true;
+ renderNutritionTemplateCards();
+ draw();
+ setConnectionStatus('در حال ساخت الگوی «'+def.name+'»؛ وعده‌ها را پایین صفحه با دکمه افزودن از بانک غذا تکمیل کن. هنوز چیزی برای شاگرد ثبت نشده است.',true);
+ const meals=document.getElementById('meals');
+ if(meals)setTimeout(()=>meals.scrollIntoView({behavior:'smooth',block:'start'}),80);
+ notify('الگوی «'+def.name+'» باز شد؛ غذاها را به وعده‌ها اضافه کن و در پایان دکمه ذخیره همین کارت را بزن.');
+}
+function templateOptionCalories(templateData,optionNumber){
+ const meals=Array.isArray(templateData&&templateData.state)?templateData.state:[];
+ if(!meals.length)return null;
+ let calories=0,hasFood=false,hasUnconverted=false;
+ meals.forEach(meal=>{
+  const selected=meal&&meal.options&&meal.options[optionNumber];
+  const rows=selected&&Array.isArray(selected.rows)?selected.rows:[];
+  if(rows.length)hasFood=true;
+  if(rows.some(row=>!metric(row)))hasUnconverted=true;
+  calories+=total(rows).cal;
+ });
+ if(!hasFood)return null;
+ return {calories:fmt(calories),hasUnconverted};
+}
+function templateCaloriesMarkup(templateData){
+ return '<div class="nutrition-template-calories"><div class="nutrition-template-calories-label">🔥 مجموع کالری هر گزینه در تمام وعده‌ها</div><div class="nutrition-template-calorie-options">'+[1,2,3].map(n=>{
+  const estimate=templateOptionCalories(templateData,n);
+  return '<div class="nutrition-template-calorie-option '+(estimate?'':'empty')+'">گزینه '+n+(estimate?'<strong>'+estimate.calories.toLocaleString('fa-IR')+'</strong> کیلوکالری'+(estimate.hasUnconverted?'<small>جمع ناقص</small>':''):'<small>ثبت نشده</small>')+'</div>';
+ }).join('')+'</div></div>';
+}
+function renderNutritionTemplateCards(){
+ const host=document.getElementById('nutritionTemplateCards');if(!host)return;
+ host.innerHTML=nutritionTemplateDefinitions.map(t=>{
+  const row=nutritionTemplateCache[t.id];
+  const saved=!!(row&&row.template_data&&Array.isArray(row.template_data.state));
+  const editing=nutritionTemplateEditingId===t.id;
+  const calorieLine=saved?templateCaloriesMarkup(row.template_data):'';
+  const actions=editing
+   ?'<button class="primary" type="button" onclick="saveNutritionTemplate(\''+t.id+'\')" '+(nutritionTemplatesBusy?'disabled':'')+'>'+(nutritionTemplatesBusy?'در حال ذخیره…':'ذخیره این الگو')+'</button><button class="secondary" type="button" onclick="copyNutritionTemplate(\''+t.id+'\')">کپی در برنامه</button>'
+   :(saved
+    ?'<button class="primary" type="button" onclick="copyNutritionTemplate(\''+t.id+'\')">کپی در برنامه</button><button class="secondary" type="button" onclick="startNutritionTemplate(\''+t.id+'\')">ویرایش این الگو</button>'
+    :'<button class="primary" type="button" onclick="startNutritionTemplate(\''+t.id+'\')">ورود و تکمیل این الگو</button>');
+  const status=editing?(nutritionTemplatesBusy?'⏳ در حال ذخیره الگو…':'✏️ در حال تکمیل؛ پس از پایان ذخیره کن'):(saved?'✓ الگو ذخیره شده':'برای شروع وارد کارت شو');
+  return '<article class="nutrition-template-card '+(editing?'is-editing':'')+'"><div class="nutrition-template-card-name">'+t.name+'</div><div class="nutrition-template-card-status '+(saved?'saved':'')+'">'+status+'</div>'+calorieLine+actions+'</article>';
+ }).join('');
+}
+async function loadNutritionTemplates(){
+ const host=document.getElementById('nutritionTemplateCards');
+ // Show built-in templates immediately; the card must not depend on a successful
+ // database round-trip just to become visible.
+ nutritionTemplateCache=nutritionTemplateCache||{};
+ const builtIns=[
+  ['weight-loss-severe','کاهش وزن شدید',builtInSevereWeightLossTemplate],
+  ['weight-loss-normal','کاهش وزن معمولی',builtInNormalWeightLossTemplate],
+  ['fitness-maintenance','تناسب اندام',builtInFitnessTemplate],
+  ['weight-gain-normal','افزایش وزن معمولی',builtInWeightGainNormalTemplate],
+  ['weight-gain-severe','افزایش وزن شدید',builtInWeightGainSevereTemplate]
+ ];
+ builtIns.forEach(([id,name,data])=>{
+  if(!nutritionTemplateCache[id]||!Array.isArray(nutritionTemplateCache[id].template_data?.state)){
+   nutritionTemplateCache[id]={template_key:id,name,template_data:data,_builtin:true};
+  }
+ });
+ renderNutritionTemplateCards();
+ try{
+  const client=nutritionTemplateClient();
+  // The iframe is loaded eagerly, before the parent app finishes creating
+  // AUTH_SUPABASE and restoring the coach session. Wait for that existing
+  // session instead of treating the startup race as a permanent failure.
+  if(client.auth&&typeof client.auth.getSession==='function'){
+   const sessionResult=await client.auth.getSession();
+   if(sessionResult.error)throw sessionResult.error;
+   if(!sessionResult.data||!sessionResult.data.session||!sessionResult.data.session.user){
+    if(nutritionTemplateLoadAttempts<40){
+     nutritionTemplateLoadAttempts++;
+     clearTimeout(nutritionTemplateLoadTimer);
+     nutritionTemplateLoadTimer=setTimeout(loadNutritionTemplates,500);
+     return;
+    }
+    throw new Error('نشست مربی هنوز آماده نشده است؛ قالب‌های آماده همچنان قابل استفاده‌اند.');
+   }
+  }
+  const {data,error}=await client.from('coach_nutrition_templates')
+   .select('id,template_key,name,template_data,updated_at').order('template_key',{ascending:true});
+  if(error)throw error;
+  nutritionTemplateLoadAttempts=0;
+  clearTimeout(nutritionTemplateLoadTimer);
+  // Keep built-ins as fallbacks, then let saved coach versions override them.
+  (data||[]).forEach(row=>{
+   if(row&&row.template_key&&row.template_data&&Array.isArray(row.template_data.state)){
+    nutritionTemplateCache[row.template_key]=row;
+   }
+  });
+  builtIns.forEach(([id,name,data])=>{
+   if(!nutritionTemplateCache[id]||!Array.isArray(nutritionTemplateCache[id].template_data?.state)){
+    nutritionTemplateCache[id]={template_key:id,name,template_data:data,_builtin:true};
+   }
+  });
+  renderNutritionTemplateCards();
+ }catch(e){
+  const message=String(e&&e.message||e);
+  if(/اتصال امن دیتابیس در پنل مربی هنوز در حال آماده‌شدن است/.test(message)&&nutritionTemplateLoadAttempts<40){
+   nutritionTemplateLoadAttempts++;
+   clearTimeout(nutritionTemplateLoadTimer);
+   nutritionTemplateLoadTimer=setTimeout(loadNutritionTemplates,500);
+   return;
+  }
+  // Do not replace the cards with an error panel: built-in templates work
+  // without the database and can still be copied into the coach's plan.
+  renderNutritionTemplateCards();
+  console.error('Nutrition templates load failed; built-in templates remain available',e);
+ }
+}
+async function saveNutritionTemplate(id){
+ const def=nutritionTemplateDefinitions.find(x=>x.id===id);if(!def||nutritionTemplatesBusy)return;
+ if(nutritionTemplateEditingId!==id){notify('ابتدا از روی همین کارت گزینه ورود و تکمیل را بزن.');return}
+ if(!nutritionTemplateHasFood(state)){notify('ابتدا وعده‌ها و مواد غذایی این الگو را کامل کن.');return}
+ const templateData={
+  version:1,
+  state:JSON.parse(JSON.stringify(state)),
+  plan:{
+   title:def.name,
+   daily_calories:document.getElementById('targetCaloriesInput').value||null,
+   protein_target:document.getElementById('targetProteinInput').value||null,
+   carbs_target:document.getElementById('targetCarbsInput').value||null,
+   fat_target:document.getElementById('targetFatInput').value||null
+  }
+ };
+ nutritionTemplatesBusy=true;renderNutritionTemplateCards();
+ try{
+  const client=nutritionTemplateClient();
+  if(!client.auth||typeof client.auth.getSession!=='function')throw new Error('نشست مربی قابل بررسی نیست؛ یک‌بار صفحه را تازه‌سازی کن.');
+  const {data:sessionData,error:sessionError}=await client.auth.getSession();
+  if(sessionError)throw sessionError;
+  const coachUserId=sessionData&&sessionData.session&&sessionData.session.user&&sessionData.session.user.id;
+  if(!coachUserId)throw new Error('نشست مربی منقضی شده است؛ بدون خروج از حساب صفحه را تازه‌سازی کن و دوباره ذخیره کن.');
+  const {data,error}=await client.from('coach_nutrition_templates')
+   .upsert({coach_user_id:coachUserId,template_key:id,name:def.name,template_data:templateData},{onConflict:'coach_user_id,template_key'})
+   .select('id,template_key,name,template_data,updated_at').single();
+  if(error)throw error;
+  if(!data||data.template_key!==id||!Array.isArray(data.template_data?.state))throw new Error('پاسخ ذخیره معتبر نبود؛ الگو دوباره دریافت شود.');
+  nutritionTemplateCache[id]=data;
+  nutritionTemplateEditingId=null;
+  try{localStorage.removeItem(nutritionDraftStorageKey)}catch(e){}
+  renderNutritionTemplateCards();
+  notify('الگوی «'+def.name+'» با موفقیت در دیتابیس ذخیره شد.');
+ }catch(e){
+  const detail=[e&&e.message,e&&e.details,e&&e.hint,e&&e.code?'کد '+e.code:null].filter(Boolean).join(' · ');
+  notify('ذخیره الگو انجام نشد: '+(detail||'خطای نامشخص دیتابیس'));
+  console.error('Nutrition template save failed',e);
+ }finally{
+  nutritionTemplatesBusy=false;
+  renderNutritionTemplateCards();
+ }
+}
+function copyNutritionTemplate(id){
+ const row=nutritionTemplateCache[id],data=row&&row.template_data;
+ if(!data||!Array.isArray(data.state)){notify('اطلاعات این الگو کامل نیست؛ دوباره الگوها را دریافت کن.');return}
+ if(nutritionTemplateHasFood(state)&&!confirm('محتوای فعلی برنامه‌ساز جایگزین الگو می‌شود. هنوز چیزی در پرونده شاگرد ثبت نمی‌شود. ادامه می‌دهی؟'))return;
+ // Keep the selected trainee's calculated or manually entered nutrition targets.
+ const traineeTargets={
+  daily_calories:document.getElementById('targetCaloriesInput').value,
+  protein_target:document.getElementById('targetProteinInput').value,
+  carbs_target:document.getElementById('targetCarbsInput').value,
+  fat_target:document.getElementById('targetFatInput').value
+ };
+ // Replace any coach-only draft so it cannot restore the previous template
+ // over the newly selected one after an iframe reload.
+ clearTimeout(nutritionDraftTimer);
+ try{localStorage.removeItem(nutritionDraftStorageKey)}catch(e){console.warn('Nutrition draft cleanup failed',e)}
+ nutritionTemplateEditingId=null;
+ const copiedState=JSON.parse(JSON.stringify(data.state));
+ state.splice(0,state.length,...copiedState);
+ const p=data.plan||{};
+ const definition=nutritionTemplateDefinitions.find(x=>x.id===id);
+ const copiedTitle=(definition&&definition.name)||row.name||p.title||'برنامه غذایی';
+ document.getElementById('planTitle').value=copiedTitle;
+ document.getElementById('planTitleInput').value=copiedTitle;
+ syncTargetFields(traineeTargets);
+ targetManualDirty=true;
+ renderNutritionTemplateCards();
+ draw();
+ setConnectionStatus('الگوی «'+(definition&&definition.name||row.name||'برنامه غذایی')+'» در برنامه‌ساز جایگزین شد. هنوز در پرونده شاگرد ثبت نشده است؛ برای ثبت نهایی دکمه ثبت تمام برنامه غذایی را بزن.',true);
+ notify('الگوی «'+(definition&&definition.name||row.name||'برنامه غذایی')+'» با موفقیت جایگزین شد؛ برای ثبت نهایی دکمه ثبت برنامه را بزن.');
+}
+
+let pickerContext=null,draft=[];
+function unitFactor(item){
+ if(item.unit==='گرم')return 1;
+ const manual=Number(item.gramsPerUnit);
+ if(Number.isFinite(manual)&&manual>0)return manual;
+ const f=foods.find(x=>x.id===item.foodId),n=(f?.name||'').replace(/ي/g,'ی').replace(/ك/g,'ک'),u=item.unit;
+ if(u==='میلی‌لیتر')return 1;
+ if(u==='عدد'||u==='مغز'){
+  const pieceRules=[
+   [/سفیده تخم.?مرغ/,33],[/زرده تخم.?مرغ/,17],[/تخم.?مرغ/,50],
+   [/بادام.?زمینی/,1],[/بادام.?هندی/,1.5],[/بادام(?!.?زمینی)/,1.2],[/گردو/,4],[/پسته/,0.6],[/فندق/,1.3],[/پکان/,2.5],[/بادام.?برزیلی/,5],
+   [/خرما/,8],[/کشمش|مویز/,0.5],[/زردآلو خشک|آلو خشک|برگه زردآلو/,8],[/انجیر خشک/,10],
+   [/سیب.?زمینی/,150],[/موز/,120],[/سیب|گلابی|به/,160],[/پرتقال|لیمو شیرین|گریپ‌فروت/,150],[/نارنگی/,90],[/کیوی/,75],[/هلو|شلیل/,140],[/آلو تازه|زردآلوی تازه/,50],[/انار/,180],[/انبه/,200],[/آناناس/,100],[/گیلاس|آلبالو|انگور|توت سفید|توت.?فرنگی|بلوبری|تمشک|زغال.?اخته/,5],
+   [/خیار/,150],[/گوجه/,120],[/هویج/,60],[/پیاز/,100],[/فلفل دلمه/,120],[/تربچه|شلغم/,50],
+   [/نان|تست|لواش|سنگک|بربری|تافتون|پیتا|باگت/,30],[/رایس.?کیک/,9]
+  ];
+  for(const [re,g] of pieceRules)if(re.test(n))return g;
+  return u==='مغز'?2.5:50;
+ }
+ if(u==='حبه')return /سیر/.test(n)?3:/قند|شکر/.test(n)?4:3;
+ const spoonRules=[
+  [/روغن/,{ 'قاشق چایخوری':4.5,'قاشق غذاخوری':13.5}],
+  [/عسل|شیره|مربا/,{ 'قاشق چایخوری':7,'قاشق غذاخوری':21}],
+  [/کره بادام|ارده|کره بادام درختی|مایونز/,{ 'قاشق چایخوری':5,'قاشق غذاخوری':15}],
+  [/جو دوسر|آرد|پودر|سرلاک|وی پروتئین|کازئین|کاکائو|دارچین|شکر|نمک|کنجد|تخم کتان|چیا/,{ 'قاشق چایخوری':3,'قاشق غذاخوری':10}],
+  [/برنج|ماکارونی|پاستا|عدس|لوبیا|نخود|بلغور|کینوا/,{ 'قاشق چایخوری':5,'قاشق غذاخوری':15}]
+ ];
+ if(u==='قاشق مرباخوری'){if(/عسل|شیره|مربا/.test(n))return 14;if(/روغن/.test(n))return 9;return 10;}
+ if(u==='قاشق چایخوری'||u==='قاشق غذاخوری'){
+  for(const [re,map] of spoonRules)if(re.test(n))return map[u];
+  return u==='قاشق چایخوری'?5:15;
+ }
+ if(u==='لیوان'||u==='پیمانه'){
+  const cupRules=[
+   [/شیر|آب|دوغ|چای|قهوه|آبمیوه|نوشیدنی|کفیر/ ,240],
+   [/جو دوسر|آرد|پودر|سرلاک|بلغور خشک|کینوا خشک/,80],
+   [/برنج پخته|برنج قهوه‌ای پخته|ماکارونی پخته|پاستا پخته|عدس پخته|لوبیا.*پخته|نخود.*پخته/,170],
+   [/ماست|حمص|توفو/,240],
+   [/سالاد|سبزی|کاهو|خیار|گوجه|میوه/,150],
+   [/بادام|گردو|فندق|پسته|دانه|تخمه/,140]
+  ];
+  for(const [re,g] of cupRules)if(re.test(n))return g;
+  return 240;
+ }
+ if(u==='کف دست'){
+  if(/نان|تست|لواش|سنگک|بربری|تافتون|پیتا|باگت/.test(n))return 30;
+  if(/مرغ|گوشت|ماهی|میگو|بوقلمون|استیک/.test(n))return 80;
+  if(/پنیر/.test(n))return 30;
+  return 30;
+ }
+ if(u==='بشقاب'){
+  if(/برنج|ماکارونی|پاستا|بلغور|کینوا|جو پوست/.test(n))return 250;
+  if(/مرغ|گوشت|ماهی|میگو|بوقلمون|استیک/.test(n))return 180;
+  if(/سالاد|سبزی|کاهو|خیار|گوجه|کلم|اسفناج/.test(n))return 200;
+  if(/سیب.?زمینی|بادمجان|کدو|سبزیجات/.test(n))return 200;
+  return 250;
+ }
+ if(u==='پرس'){
+  if(/مرغ|گوشت|ماهی|میگو|بوقلمون|استیک/.test(n))return 180;
+  if(/برنج|ماکارونی|پاستا|عدس|لوبیا|نخود/.test(n))return 200;
+  return 200;
+ }
+ const generic={'عدد':50,'مغز':2.5,'حبه':3,'قاشق چایخوری':5,'قاشق غذاخوری':15,'لیوان':240,'پیمانه':240,'کف دست':30,'بشقاب':250,'پرس':200,'میلی‌لیتر':1};
+ return generic[u]||null;
+}
+function hasUnconverted(rows){return rows.some(row=>!metric(row))}
+function metric(item){const f=foods.find(x=>x.id===item.foodId),factor=f&&unitFactor(item),q=Number(item.amount);if(!f||!factor||!Number.isFinite(q)||q<=0)return null;const ratio=q*factor/100;return {cal:f.cal*ratio,p:f.p*ratio,c:f.c*ratio,f:f.f*ratio}}
+function total(rows){return rows.reduce((a,row)=>{const n=metric(row);if(n){a.cal+=n.cal;a.p+=n.p;a.c+=n.c;a.f+=n.f}return a},{cal:0,p:0,c:0,f:0})}
+function fmt(n){return Math.round(n*10)/10}
+function option(m){return m.options[m.selected]||(m.options[m.selected]={rows:[],target:0})}
+function draw(){scheduleNutritionDraftSave();document.getElementById('meals').innerHTML=state.map((m,i)=>{const o=option(m),t=total(o.rows);return '<section class="meal"><div class="meal-head"><div class="meal-name">'+m.name+'</div><div class="options">'+m.active.map(n=>'<button class="opt '+(m.selected===n?'active':'')+'" onclick="choose('+i+','+n+')">'+n+'</button>').join('')+(m.active.length<4?'<button class="add" onclick="addOption('+i+')">＋</button>':'')+'</div><button class="expand" onclick="toggle('+i+')">'+(m.open?'⌃':'⌄')+'</button></div><div class="option-panel '+(m.open?'show':'')+'"><div class="panel-title">'+m.name+' · گزینه '+m.selected+((o.name||o.rows.find(r=>r.recipeName)?.recipeName)?' · '+(o.name||o.rows.find(r=>r.recipeName).recipeName):'')+'</div><div class="table-wrap"><table><thead><tr><th>نام غذا / دستور</th><th>مقدار</th><th>واحد</th><th>ویرایش</th><th>حذف</th></tr></thead><tbody>'+o.rows.map((r,j)=>({r,j})).sort((a,b)=>{const fa=foods.find(x=>x.id===a.r.foodId),fb=foods.find(x=>x.id===b.r.foodId);return (fa?fa.name:'').localeCompare(fb?fb.name:'','fa')}).map(({r,j})=>{const f=foods.find(x=>x.id===r.foodId);return '<tr><td>'+ (f?f.name:'—')+'</td><td><input type="number" min=".1" step=".1" value="'+r.amount+'" onchange="changeAmount('+i+','+j+',this.value)"></td><td>'+r.unit+(r.unit!=='گرم'&&r.gramsPerUnit?' · '+fmt(r.gramsPerUnit)+' گرم/واحد':'')+'</td><td><button class="trash" onclick="editRow('+i+','+j+')">✎</button></td><td><button class="trash" onclick="removeRow('+i+','+j+')">🗑</button></td></tr>'}).join('')+'</tbody></table></div><div class="row-actions"><button class="small-btn" onclick="openPicker('+i+')">＋ افزودن از بانک غذا</button><button class="small-btn save-one" onclick="saveOption('+i+')">✓ تأیید این گزینه</button></div><div class="target"><label>هدف کالری این گزینه:</label><input type="number" min="0" value="'+(o.target||'')+'" placeholder="مثلاً ۴۵۰" onchange="changeTarget('+i+',this.value)"></div><div class="nutrition-line">کالری: '+fmt(t.cal)+' kcal · پروتئین: '+fmt(t.p)+' g · کربوهیدرات: '+fmt(t.c)+' g · چربی: '+fmt(t.f)+' g'+(o.target?' · اختلاف با هدف: '+fmt(t.cal-o.target)+' kcal':'')+'</div>'+(hasUnconverted(o.rows)?'<div class="hint" style="color:#9a5b00">برای محاسبه دقیق، واحد این ردیف‌ها را به گرم تبدیل و ثبت کن؛ تبدیل عدد، قاشق، لیوان و میلی‌لیتر بدون وزن یا چگالی معتبر انجام نمی‌شود و فعلاً در جمع کالری لحاظ نشده است.</div>':'')+'<div class="hint">تغییر مقدار یا حذف و افزودن هر جزء، محاسبات را فوراً به‌روز می‌کند. دستور اصلی بانک تغییر نمی‌کند.</div></div></section>'}).join('');updateDaySummary()}
+function updateDaySummary(){const t=state.reduce((a,m)=>{const n=total(option(m).rows);a.cal+=n.cal;a.p+=n.p;a.c+=n.c;a.f+=n.f;return a},{cal:0,p:0,c:0,f:0});const pending=state.some(m=>hasUnconverted(option(m).rows));document.getElementById('daySummary').textContent='جمع گزینه‌های انتخاب‌شده: '+fmt(t.cal)+' kcal · پروتئین '+fmt(t.p)+' g · کربوهیدرات '+fmt(t.c)+' g · چربی '+fmt(t.f)+' g؛ گزینه‌های جایگزین با هم جمع نمی‌شوند.'+(pending?' ⚠️ بعضی ردیف‌ها به‌دلیل واحد غیرگرمی در محاسبه لحاظ نشده‌اند.':'')}
+function choose(i,n){state[i].selected=n;state[i].open=true;draw()}function addOption(i){const m=state[i],n=[1,2,3,4].find(x=>!m.active.includes(x));if(n){m.active.push(n);m.selected=n;m.options[n]={rows:[],target:0};m.open=true;draw()}}
+function toggle(i){state[i].open=!state[i].open;draw()}function changeAmount(i,j,v){option(state[i]).rows[j].amount=Number(v);draw()}function changeTarget(i,v){option(state[i]).target=Number(v)||0;draw()}function removeRow(i,j){option(state[i]).rows.splice(j,1);draw()}
+function openPicker(i){pickerContext={meal:i,edit:-1};draft=[];document.getElementById('pickMode').value='single';document.getElementById('pickCategory').value='all';document.getElementById('modal').classList.add('show');renderPicker()}
+function editRow(i,j){pickerContext={meal:i,edit:j};const row=option(state[i]).rows[j];draft=[{...row}];document.getElementById('pickMode').value='single';document.getElementById('pickCategory').value='all';document.getElementById('modal').classList.add('show');renderPicker();document.getElementById('pickSelection').innerHTML='<div class="field"><label>غذای انتخاب‌شده</label><select id="foodPick">'+foodOptions(row.foodId)+'</select></div><div class="field"><label>مقدار</label><input id="singleAmount" type="number" min=".1" step=".1" value="'+row.amount+'"></div><div class="field"><label>واحد</label><select id="singleUnit">'+unitOptions(row.unit)+'</select></div><div class="field"><label>وزن تقریبی هر واحد به گرم (قابل اصلاح)</label><input id="singleGramWeight" type="number" min=".01" step=".01" value="'+(row.gramsPerUnit||'')+'" placeholder="وزن واقعی هر واحد"></div><div class="hint">برای بیشتر واحدها وزن تقریبی خودکار محاسبه می‌شود؛ اگر وزن دقیق‌تری داری می‌توانی وارد کنی.</div>'}
+function foodOptions(selected){return [...foods].sort((a,b)=>a.name.localeCompare(b.name,'fa')).map(f=>'<option value="'+f.id+'" '+(f.id===selected?'selected':'')+'>'+f.name+'</option>').join('')}
+function unitOptions(selected){const units=['گرم','عدد','مغز','حبه','قاشق چایخوری','قاشق مرباخوری','قاشق غذاخوری','لیوان','پیمانه','کف دست','بشقاب','پرس','میلی‌لیتر'];if(selected&&!units.includes(selected))units.push(selected);return units.map(u=>'<option '+(u===selected?'selected':'')+'>'+u+'</option>').join('')}
+function renderPicker(){const mode=document.getElementById('pickMode').value,cat=document.getElementById('pickCategory').value;const host=document.getElementById('pickSelection'),editor=document.getElementById('editor');editor.innerHTML='';if(mode==='single'){const list=[...foods].sort((a,b)=>a.name.localeCompare(b.name,'fa'));host.innerHTML='<div class="field"><label>انتخاب غذا</label><select id="foodPick">'+list.map(f=>'<option value="'+f.id+'">'+f.name+'</option>').join('')+'</select></div><div class="field"><label>مقدار</label><input id="singleAmount" type="number" min=".1" step=".1" value="100"></div><div class="field"><label>واحد</label><select id="singleUnit">'+unitOptions('گرم')+'</select></div><div class="field"><label>وزن هر واحد به گرم (اختیاری)</label><input id="singleGramWeight" type="number" min=".01" step=".01" placeholder="مثلاً وزن یک گردو؛ اجباری نیست"></div><div class="hint">می‌توانی ۵ عدد گردو، ۱ بشقاب سالاد، ۲ قاشق یا هر واحد دیگری وارد کنی؛ ثبت برنامه متوقف نمی‌شود. وزن فقط برای محاسبه دقیق کالری لازم است و اگر وارد نشود، مقدار در جمع کالری محاسبه نمی‌شود.</div>'}else{const list=recipes.filter(r=>cat==='all'||r.category===cat);host.innerHTML='<div class="field"><label>انتخاب دستور ترکیبی</label><select id="recipePick">'+list.map((r,i)=>'<option value="'+recipes.indexOf(r)+'">'+r.name+'</option>').join('')+'</select></div>';host.insertAdjacentHTML('beforeend','<div class="hint">با انتخاب دستور، اجزای آن در پایین نمایش داده می‌شوند. تغییرات فقط در نسخه برنامه فعلی اعمال می‌شود.</div>');document.getElementById('recipePick').onchange=loadRecipeDraft;loadRecipeDraft()}}
+function loadRecipeDraft(){const idx=Number(document.getElementById('recipePick')?.value),r=recipes[idx];if(!r)return;draft=r.ingredients.map(x=>({...x}));renderEditor()}
+function renderEditor(){const host=document.getElementById('editor');if(!draft.length){host.innerHTML='<p class="hint">این دستور هنوز ماده‌ای ندارد.</p>';return}host.innerHTML='<b style="font-size:11px">اجزای دستور · قابل ویرایش</b>'+draft.map((x,i)=>'<div class="ingredient"><select onchange="draft['+i+'].foodId=Number(this.value);renderEditor()">'+foodOptions(x.foodId)+'</select><input type="number" min=".1" step=".1" value="'+x.amount+'" onchange="draft['+i+'].amount=Number(this.value);renderEditor()"><select onchange="draft['+i+'].unit=this.value">'+unitOptions(x.unit)+'</select><input type="number" min=".01" step=".01" placeholder="گرم/واحد" value="'+(x.gramsPerUnit||'')+'" onchange="draft['+i+'].gramsPerUnit=Number(this.value)||null;renderEditor()"><button class="trash" onclick="draft.splice('+i+',1);renderEditor()">×</button></div>').join('')+'<div class="field"><label>افزودن ماده از بانک غذا</label><div class="ingredient"><select id="newFood">'+foodOptions(foods[0].id)+'</select><input id="newAmount" type="number" value="100" min=".1" step=".1"><select id="newUnit">'+unitOptions('گرم')+'</select><button class="add" onclick="addIngredient()">＋</button></div></div><div class="metrics">'+metricsText(total(draft))+'</div>'}
+function metricsText(t){return 'مجموع فعلی: '+fmt(t.cal)+' kcal · پروتئین '+fmt(t.p)+' g · کربوهیدرات '+fmt(t.c)+' g · چربی '+fmt(t.f)+' g'}
+function addIngredient(){const id=Number(document.getElementById('newFood').value),amount=Number(document.getElementById('newAmount').value),unit=document.getElementById('newUnit').value;if(!Number.isFinite(amount)||amount<=0){notify('مقدار ماده جدید معتبر نیست.');return}draft.push({foodId:id,amount,unit,gramsPerUnit:null});renderEditor()}
+function confirmPick(){if(!pickerContext)return;const mode=document.getElementById('pickMode').value;let rows=[];if(mode==='single'){const id=Number(document.getElementById('foodPick').value),amount=Number(document.getElementById('singleAmount').value),unit=document.getElementById('singleUnit').value,gramsPerUnit=Number(document.getElementById('singleGramWeight').value)||null;if(!Number.isFinite(amount)||amount<=0){notify('مقدار معتبر وارد کن.');return}rows=[{foodId:id,amount,unit,gramsPerUnit}]}else{if(!draft.length||draft.some(x=>!Number.isFinite(Number(x.amount))||Number(x.amount)<=0)){notify('مواد و مقدارهای دستور را بررسی کن.');return}const selectedRecipe=recipes[Number(document.getElementById('recipePick')?.value)];rows=draft.map(x=>({...x,recipeName:selectedRecipe?.name||null}))}const o=option(state[pickerContext.meal]);if(pickerContext.edit>=0)o.rows.splice(pickerContext.edit,1,...rows);else o.rows.push(...rows);closePicker();draw()}
+function closePicker(){document.getElementById('modal').classList.remove('show');pickerContext=null;draft=[]}
+function toggleStudentPreview(){const box=document.getElementById('studentPreview');if(box.style.display==='none'){renderStudentPreview();box.style.display='block'}else box.style.display='none'}
+function renderStudentPreview(){const box=document.getElementById('studentPreview');box.innerHTML='<b>نمایش برنامه از دید شاگرد</b><div class="hint">تمام گزینه‌های ثبت‌شده هر وعده نمایش داده می‌شوند؛ شاگرد می‌تواند از بین آن‌ها انتخاب کند.</div>'+state.map(m=>'<div style="padding:8px 0;border-top:1px solid #eadfc8"><b>'+m.name+'</b>'+[...m.active].sort((a,b)=>a-b).map((n,idx)=>{const o=m.options[n]||{rows:[]},t=total(o.rows);return '<div style="margin:7px 0;padding:8px;background:#fff;border:1px solid #eee4cf;border-radius:8px"><b>گزینه '+(idx+1)+(o.name||o.rows.find(r=>r.recipeName)?.recipeName?' · '+(o.name||o.rows.find(r=>r.recipeName).recipeName):'')+'</b><div>'+o.rows.map(row=>{const f=foods.find(x=>x.id===row.foodId);return (f?f.name:'')+' · '+row.amount+' '+row.unit}).join('، ')+'</div><small>'+fmt(t.cal)+' kcal · پروتئین '+fmt(t.p)+'g · کربوهیدرات '+fmt(t.c)+'g · چربی '+fmt(t.f)+'g</small></div>'}).join('')+'</div>').join('')}
+function saveOption(i){notify('گزینه '+state[i].selected+' آماده ثبت است؛ برای ذخیره قطعی، دکمه ثبت تمام برنامه را بزن.')} 
+function saveAll(){return saveAllToTrainee()}
+function notify(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';clearTimeout(window.nt);window.nt=setTimeout(()=>e.style.display='none',3000)}
+restoreNutritionDraft();
+draw();
+loadNutritionTemplates();
+</script><script>
+(function(){
+ var scheduled=false;
+ function reportHeight(){
+  scheduled=false;
+  var body=document.body;
+  if(!body)return;
+  var bottom=0;
+  Array.prototype.forEach.call(body.children,function(el){
+   var style=window.getComputedStyle(el);
+   if(style.position==='fixed'||style.position==='absolute'||el.tagName==='SCRIPT')return;
+   var rect=el.getBoundingClientRect();
+   bottom=Math.max(bottom,rect.bottom+window.scrollY);
+  });
+  var h=Math.ceil(bottom+30);
+  if(parent!==window)parent.postMessage({type:'sehNutritionBuilderHeight',height:h},location.origin);
+ }
+ function scheduleReport(){
+  if(scheduled)return;
+  scheduled=true;
+  requestAnimationFrame(reportHeight);
+ }
+ window.addEventListener('load',scheduleReport);
+ window.addEventListener('resize',scheduleReport);
+ if(window.ResizeObserver){
+  var observer=new ResizeObserver(scheduleReport);
+  ['header','.top-actions','#studentPreview','#daySummary','.section-title','#meals','.footer-note'].forEach(function(selector){
+   var el=document.querySelector(selector);if(el)observer.observe(el);
+  });
+ }
+ if(window.MutationObserver){
+  new MutationObserver(scheduleReport).observe(document.body,{childList:true,subtree:true,attributes:true,characterData:true});
+ }
+ setTimeout(scheduleReport,100);
+ setTimeout(scheduleReport,500);
+})();
+
+const dbMealNames=['صبحانه','میان‌وعده صبح','ناهار','میان‌وعده عصر','شام','قبل خواب','قبل تمرین','بعد تمرین'];
+let builderTrainee=null,builderBusy=false,builderExistingNotes='';
+function setConnectionStatus(msg,ok=false){const el=document.getElementById('connectionStatus');if(el){el.textContent=msg;el.classList.toggle('connection-ok',ok);el.classList.toggle('connection-warn',!ok)}}
+function parentBridge(){if(window.parent===window||window.location.origin!==window.parent.location.origin)throw new Error('این صفحه باید از داخل پنل مربی باز شود.');const b=window.parent.sehNutritionBuilderBridge;if(!b)throw new Error('پل ارتباطی پنل مربی هنوز آماده نیست؛ صفحه را یک‌بار تازه‌سازی کن.');return b}
+function toPersianDigits(n){return String(n).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[Number(d)])}
+function normalizeDateDigits(v){return String(v||'').replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9]/g,'')}
+function formatJalaliInput(input){let d=normalizeDateDigits(input.value).slice(0,8);if(d.length>4)d=d.slice(0,4)+'/'+d.slice(4,6)+(d.length>6?'/'+d.slice(6,8):'');else if(d.length>4)d=d.slice(0,4)+'/'+d.slice(4);input.value=toPersianDigits(d)}
+const persianCalendar=new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'UTC'});
+function isoToJalali(iso){if(!iso)return '';const m=String(iso).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return '';const parts=persianCalendar.formatToParts(new Date(Date.UTC(+m[1],+m[2]-1,+m[3])));const p={};parts.forEach(x=>p[x.type]=x.value);return toPersianDigits(p.year+'/'+p.month+'/'+p.day)}
+function jalaliToIso(value){const d=normalizeDateDigits(value);if(d.length!==8)return null;const jy=+d.slice(0,4),jm=+d.slice(4,6),jd=+d.slice(6,8);if(jy<1300||jy>1500||jm<1||jm>12||jd<1||jd>31)return null;const start=Date.UTC(jy+621,2,18),end=Date.UTC(jy+622,3,5);for(let t=start;t<=end;t+=86400000){const parts=persianCalendar.formatToParts(new Date(t)),p={};parts.forEach(x=>p[x.type]=x.value);if(+p.year===jy&&+p.month===jm&&+p.day===jd){const dt=new Date(t);return dt.getUTCFullYear()+'-'+String(dt.getUTCMonth()+1).padStart(2,'0')+'-'+String(dt.getUTCDate()).padStart(2,'0')}}return null}
+const jalaliMonthNames=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const jalaliWeekNames=['ش','ی','د','س','چ','پ','ج'];
+let activeJalaliPicker=null;
+function jalaliPartsFromIso(iso){const s=isoToJalali(iso);const d=normalizeDateDigits(s);return d.length===8?{year:+d.slice(0,4),month:+d.slice(4,6),day:+d.slice(6,8)}:null}
+function jalaliMonthLength(y,m){let n=0;for(let d=1;d<=31;d++){if(jalaliToIso(String(y)+String(m).padStart(2,'0')+String(d).padStart(2,'0')))n=d;else if(n)break}return n}
+function todayJalaliParts(){return jalaliPartsFromIso(new Date().toISOString().slice(0,10))}
+function openJalaliPicker(inputId){const input=document.getElementById(inputId),panel=document.getElementById('picker-'+inputId);if(!input||!panel)return;if(activeJalaliPicker&&activeJalaliPicker!==panel)activeJalaliPicker.hidden=true;activeJalaliPicker=panel;const selected=jalaliPartsFromIso(jalaliToIso(input.value)||'');const today=todayJalaliParts();panel.dataset.inputId=inputId;panel.dataset.year=(selected||today).year;panel.dataset.month=(selected||today).month;renderJalaliPicker(panel);panel.hidden=false}
+function renderJalaliPicker(panel){const y=Number(panel.dataset.year),m=Number(panel.dataset.month),input=document.getElementById(panel.dataset.inputId),chosen=jalaliPartsFromIso(jalaliToIso(input?.value)||''),today=todayJalaliParts(),firstIso=jalaliToIso(String(y)+String(m).padStart(2,'0')+'01'),firstDow=firstIso?(new Date(firstIso+'T00:00:00Z').getUTCDay()+1)%7:0,days=jalaliMonthLength(y,m);let html='<div class="jalali-picker-head"><button type="button" aria-label="ماه قبل" onclick="event.preventDefault();event.stopPropagation();shiftJalaliPicker(-1)">‹</button><strong>'+toPersianDigits(jalaliMonthNames[m-1]+' '+y)+'</strong><button type="button" aria-label="ماه بعد" onclick="event.preventDefault();event.stopPropagation();shiftJalaliPicker(1)">›</button></div><div class="jalali-picker-grid">'+jalaliWeekNames.map(x=>'<span>'+x+'</span>').join('');for(let i=0;i<firstDow;i++)html+='<span></span>';for(let d=1;d<=days;d++){const iso=jalaliToIso(String(y)+String(m).padStart(2,'0')+String(d).padStart(2,'0')),sel=chosen&&chosen.year===y&&chosen.month===m&&chosen.day===d,istoday=today&&today.year===y&&today.month===m&&today.day===d;html+='<button type="button" class="'+(sel?'selected ':istoday?'today':'')+'" onclick="chooseJalaliDate('+y+','+m+','+d+')">'+toPersianDigits(d)+'</button>'}html+='</div><div class="jalali-picker-foot"><button type="button" onclick="chooseTodayJalali()">امروز</button><button type="button" onclick="closeJalaliPicker()">بستن</button></div>';panel.innerHTML=html}
+function shiftJalaliPicker(delta){if(!activeJalaliPicker)return;let y=Number(activeJalaliPicker.dataset.year),m=Number(activeJalaliPicker.dataset.month)+delta;if(m<1){m=12;y--}if(m>12){m=1;y++}activeJalaliPicker.dataset.year=y;activeJalaliPicker.dataset.month=m;renderJalaliPicker(activeJalaliPicker)}
+function chooseJalaliDate(y,m,d){if(!activeJalaliPicker)return;const input=document.getElementById(activeJalaliPicker.dataset.inputId),iso=jalaliToIso(String(y)+String(m).padStart(2,'0')+String(d).padStart(2,'0'));if(!iso)return;input.value=isoToJalali(iso);input.dispatchEvent(new Event('change',{bubbles:true}));closeJalaliPicker()}
+function chooseTodayJalali(){const t=todayJalaliParts();if(t)chooseJalaliDate(t.year,t.month,t.day)}
+function closeJalaliPicker(){if(activeJalaliPicker)activeJalaliPicker.hidden=true;activeJalaliPicker=null}
+document.addEventListener('click',e=>{if(!activeJalaliPicker)return;if(e.target.closest('.jalali-picker-head button')){e.preventDefault();e.stopPropagation();return}if(activeJalaliPicker.contains(e.target)||e.target.closest('.date-picker-trigger'))return;closeJalaliPicker()});
+function bindJalaliDateInputs(){[['planStartInput','planStart'],['planEndInput','planEnd']].forEach(([visibleId,hiddenId])=>{const input=document.getElementById(visibleId);if(!input||input.dataset.jalaliBound)return;input.dataset.jalaliBound='1';input.addEventListener('input',()=>formatJalaliInput(input));input.addEventListener('blur',()=>{if(!input.value.trim())return;const iso=jalaliToIso(input.value);if(iso)input.value=isoToJalali(iso);});});}
+function builderMealName(index,optionNo){return dbMealNames[index]+(optionNo===1?'':toPersianDigits(optionNo))}
+function decodeMealName(name){const n=String(name||'').normalize('NFC').replace(/[\s\u200c\u200f]/g,'');for(let i=0;i<dbMealNames.length;i++){const base=dbMealNames[i].replace(/[\s\u200c\u200f]/g,'');if(!n.startsWith(base))continue;const tail=n.slice(base.length).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d));const opt=tail?Number(tail):1;if(Number.isInteger(opt)&&opt>=1&&opt<=4)return {index:i,opt}}return null}
+function fromDbUnitNote(note){const m=String(note||'').match(/\[seh-gpu:([0-9]+(?:\.[0-9]+)?)\]/);return m?Number(m[1]):null}
+function fromDbRecipeNote(note){const m=String(note||'').match(/\[دستور ترکیبی:\s*([^\]]+)\]/);return m?m[1]:null}
+function fromDbTarget(note){const m=String(note||'').match(/SEH_BUILDER_TARGET:([0-9]+(?:\.[0-9]+)?)/);return m?Number(m[1])||0:0}
+
+const targetInputMap={daily_calories:'targetCaloriesInput',protein_target:'targetProteinInput',carbs_target:'targetCarbsInput',fat_target:'targetFatInput'};
+let targetManualDirty=false,targetOwnerId=null,builderLoadSequence=0;
+function syncTargetFields(values){const keys=['daily_calories','protein_target','carbs_target','fat_target'];keys.forEach(k=>{const h=document.getElementById(k==='daily_calories'?'planCalories':k==='protein_target'?'planProtein':k==='carbs_target'?'planCarbs':'planFat'),v=document.getElementById(targetInputMap[k]);if(v){v.value=values&&values[k]!=null?values[k]:'';h.value=v.value}})}
+function bindTargetInputs(){Object.entries(targetInputMap).forEach(([key,id])=>{const input=document.getElementById(id);if(input&&!input.dataset.bound){input.dataset.bound='1';input.addEventListener('input',()=>{targetManualDirty=true;document.getElementById(key==='daily_calories'?'planCalories':key==='protein_target'?'planProtein':key==='carbs_target'?'planCarbs':'planFat').value=input.value})}})}
+function positiveNumber(...values){for(const v of values){const n=Number(v);if(Number.isFinite(n)&&n>0)return n}return null}
+function calculateNutritionTargets(p){
+ if(!p)return null;const w=positiveNumber(p.current_weight,p.weight),h=positiveNumber(p.height);let age=positiveNumber(p.age);
+ if(!age&&p.birth_date){const d=new Date(p.birth_date+'T00:00:00');if(!Number.isNaN(d.getTime()))age=Math.floor((Date.now()-d.getTime())/31557600000)}
+ const g=String(p.gender||'').trim().toLowerCase(),male=/^(male|man|m|مرد|آقا|پسر)$/.test(g),female=/^(female|woman|f|زن|خانم|دختر)$/.test(g);
+ if(!w||!h||!age||age<15||age>85||(!male&&!female))return null;
+ const sessions=positiveNumber(p.weekly_sessions,p.training_days),level=String(p.training_level||'').toLowerCase();let activity=1.2;
+ if(sessions>=6||/پیشرفته|advanced/.test(level))activity=1.725;else if(sessions>=3||/متوسط|intermediate/.test(level))activity=1.55;else if(sessions>=1||/مبتدی|beginner/.test(level))activity=1.375;
+ const bmr=10*w+6.25*h-5*age+(male?5:-161),goal=String(p.goal||'').toLowerCase(),lose=/کاهش|لاغر|چربی.?سوز|weight.?loss|fat.?loss|cut/.test(goal),gain=/افزایش|حجم|عضله.?سازی|muscle.?gain|bulk/.test(goal);
+ const calories=Math.round((bmr*activity*(lose?0.85:gain?1.1:1))/50)*50,protein=Math.round(w*(lose?2:gain?1.8:1.6)),fat=Math.round(Math.max(w*.6,calories*.25/9)),carbs=Math.max(0,Math.round((calories-protein*4-fat*9)/4));
+ return {daily_calories:calories,protein_target:protein,carbs_target:carbs,fat_target:fat};
+}
+async function fetchSelectedTraineeProfile(ctx){const id=String(ctx.trainee.id);if(typeof window.parent.sbGet!=='function')return null;const rows=await window.parent.sbGet('/trainees?id=eq.'+encodeURIComponent(id)+'&select=id,full_name,gender,birth_date,age,height,current_weight,goal,training_level,weekly_sessions');if(!window.parent.currentClient||String(window.parent.currentClient.id)!==id)throw new Error('شاگرد هنگام دریافت مشخصات تغییر کرد.');return Array.isArray(rows)?rows[0]||null:null}
+async function loadBuilderContext(){
+ const loadSeq=++builderLoadSequence;
+ try{
+  const ctx=await parentBridge().getContext();
+  if(loadSeq!==builderLoadSequence)return;
+  if(!ctx||!ctx.trainee)throw new Error('ابتدا یک شاگرد را در پنل مربی انتخاب کن.');
+  const selectedId=String(ctx.trainee.id);
+  if(!window.parent.currentClient||String(window.parent.currentClient.id)!==selectedId)return;
+  let profile=null;
+  try{profile=await fetchSelectedTraineeProfile(ctx)}catch(profileError){
+   if(loadSeq!==builderLoadSequence||!window.parent.currentClient||String(window.parent.currentClient.id)!==selectedId)return;
+   console.warn('Nutrition target profile unavailable',profileError);
+  }
+  if(loadSeq!==builderLoadSequence||!window.parent.currentClient||String(window.parent.currentClient.id)!==selectedId)return;
+  const changedTrainee=targetOwnerId!==selectedId;
+  if(changedTrainee){targetOwnerId=selectedId;targetManualDirty=false}
+  if(profile&&String(profile.id)===selectedId&&profile.full_name)ctx.trainee.name=profile.full_name;
+  const calculated=calculateNutritionTargets(profile);
+  builderTrainee=ctx.trainee;builderExistingNotes=ctx.plan?.notes||'';
+  bindTargetInputs();
+  document.getElementById('planTitle').value=ctx.plan?.title||'برنامه غذایی';
+  document.getElementById('planStart').value=ctx.plan?.start_date||new Date().toISOString().slice(0,10);
+  document.getElementById('planEnd').value=ctx.plan?.end_date||'';
+  document.getElementById('planTitleInput').value=ctx.plan?.title||'برنامه غذایی';
+  bindJalaliDateInputs();
+  const startIso=ctx.plan?.start_date||new Date().toISOString().slice(0,10);
+  document.getElementById('planStartInput').value=isoToJalali(startIso);
+  document.getElementById('planEndInput').value=isoToJalali(ctx.plan?.end_date||'');
+  document.getElementById('planNotesInput').value=ctx.plan?.notes||'';
+  const savedTargets={daily_calories:ctx.plan?.daily_calories,protein_target:ctx.plan?.protein_target,carbs_target:ctx.plan?.carbs_target,fat_target:ctx.plan?.fat_target};
+  const hasSavedTargets=Object.values(savedTargets).some(v=>v!==null&&v!==undefined&&v!=='');
+  if(changedTrainee||!targetManualDirty){const next={};['daily_calories','protein_target','carbs_target','fat_target'].forEach(k=>{const v=savedTargets[k];next[k]=(v!==null&&v!==undefined&&v!=='')?v:(calculated?calculated[k]:'')});syncTargetFields(next)}
+  document.getElementById('targetSource').textContent=hasSavedTargets?'اهداف ذخیره‌شده برنامه قبلی حفظ شده‌اند.':(calculated?'بر اساس وزن، قد، سن، جنسیت، هدف و سابقه تمرین شاگرد محاسبه شده‌اند؛ قابل ویرایش توسط مربی.':'برای محاسبه خودکار، وزن، قد، سن و جنسیت شاگرد باید در پروفایل ثبت شده باشد؛ اهداف را دستی وارد کن.');
+  state.forEach(m=>{m.active=[1];m.selected=1;m.options={1:{rows:[],target:0}}});
+  if(ctx.plan){
+   for(const meal of ctx.meals||[]){
+    const parsed=decodeMealName(meal.meal_name);if(!parsed)continue;
+    const m=state[parsed.index];if(!m.active.includes(parsed.opt))m.active.push(parsed.opt);
+    m.options[parsed.opt]={rows:(meal.foods||[]).map(x=>({foodId:Number(x.food_id),amount:Number(x.amount),unit:x.unit||'گرم',gramsPerUnit:fromDbUnitNote(x.notes),recipeName:fromDbRecipeNote(x.notes)})),target:fromDbTarget(meal.notes)};
+   }
+   state.forEach(m=>{m.active.sort((a,b)=>a-b);m.selected=m.active[0]});
+  }
+  if(loadSeq!==builderLoadSequence||!window.parent.currentClient||String(window.parent.currentClient.id)!==selectedId)return;
+  setConnectionStatus('متصل به پرونده شاگرد: '+(ctx.trainee.name||'شاگرد')+(ctx.plan?' · برنامه قبلی بارگذاری شد':' · هنوز برنامه‌ای ثبت نشده است'),true);
+  draw();
+ }catch(e){
+  if(loadSeq!==builderLoadSequence)return;
+  setConnectionStatus(e.message,false);
+  if(/پل ارتباطی پنل مربی هنوز آماده نیست/.test(e.message))setTimeout(()=>{if(loadSeq===builderLoadSequence)loadBuilderContext()},500);
+ }
+}
+window.addEventListener('message',event=>{if(event.origin===location.origin&&event.data?.type==='sehNutritionBuilderRefresh')loadBuilderContext()});
+window.addEventListener('message',async event=>{
+ if(event.origin!==location.origin||event.data?.type!=='sehNutritionApplyTargets')return;
+ const data=event.data||{};
+ const activeId=window.parent.currentClient&&window.parent.currentClient.id!=null?String(window.parent.currentClient.id):'';
+ const transferId=String(data.traineeId||'');
+ if(!activeId||!transferId||transferId!==activeId){
+  notify('شاگرد محاسبه‌گر با شاگرد فعال پنل یکی نیست؛ همان شاگرد را در پنل انتخاب کن و دوباره انتقال بده.');
+  return;
+ }
+ // The builder iframe may still hold the previous trainee context after the coach changes selection.
+ // Refresh only when the cached context is stale, then verify the transfer owner before filling fields.
+ if(!builderTrainee||String(builderTrainee.id)!==transferId){
+  try{await loadBuilderContext()}catch(e){console.warn('Could not refresh nutrition builder before target transfer',e)}
+ }
+ if(!builderTrainee||String(builderTrainee.id)!==transferId){
+  notify('اطلاعات برنامه‌ساز هنوز برای این شاگرد به‌روز نشده؛ یک‌بار برنامه‌ساز غذایی را باز کن و دوباره انتقال بده.');
+  return;
+ }
+ const values={targetCaloriesInput:data.calories,targetProteinInput:data.protein,targetCarbsInput:data.carbs,targetFatInput:data.fat};
+ Object.entries(values).forEach(([id,value])=>{
+  const input=document.getElementById(id);
+  if(!input)return;
+  input.value=Number(value)>0?String(Math.round(Number(value))):'';
+  input.dispatchEvent(new Event('input',{bubbles:true}));
+ });
+ targetManualDirty=true;
+ const targetBox=document.querySelector('.target-grid');
+ if(targetBox){targetBox.scrollIntoView({behavior:'smooth',block:'center'});targetBox.style.outline='2px solid #c7a34b';setTimeout(()=>targetBox.style.outline='',1800);}
+ notify('کالری و درشت‌مغذی‌ها در کادرهای هدف برنامه غذایی قرار گرفتند؛ هنوز ذخیره نشده‌اند.');
+});
+async function saveAllToTrainee(){
+ if(builderBusy)return;
+ const selectedId=window.parent.currentClient&&window.parent.currentClient.id!=null?String(window.parent.currentClient.id):'';
+ if(!builderTrainee||selectedId!==String(builderTrainee.id)){await loadBuilderContext();notify('شاگرد انتخاب‌شده به‌روزرسانی شد؛ قبل از ثبت، اطلاعات را بررسی کن.');return}
+
+ const meals=[];
+ for(let i=0;i<state.length;i++){
+  const m=state[i];
+  // Validate persisted/template state before sending it to the database.
+  const activeOptions=[...new Set((Array.isArray(m.active)?m.active:[]).map(Number))].sort((a,b)=>a-b);
+  if(i<0||i>7||activeOptions.length<1||activeOptions.length>4||activeOptions.some(n=>!Number.isInteger(n)||n<1||n>4)){
+   notify('ساختار گزینه‌های وعده «'+(m.name||('شماره '+(i+1)))+'» نامعتبر است؛ گزینه‌ها را دوباره انتخاب کن.');
+   setConnectionStatus('ثبت متوقف شد: شماره وعده یا گزینه خارج از محدوده مجاز است؛ اطلاعات شاگرد تغییر نکرد.',false);
+   return;
+  }
+  for(const n of activeOptions){
+   const o=m.options&&m.options[n]||{rows:[],target:0};
+   if(!Array.isArray(o.rows)||o.rows.some(r=>!Number.isFinite(Number(r.amount))||Number(r.amount)<=0)){notify('مقدار غذاها را بررسی کن.');return}
+   // Preserve the actual option number (1–4); do not renumber gaps in the active list.
+   meals.push({meal_index:i,option_no:n,target:Number(o.target)||0,foods:o.rows.map(r=>({food_id:Number(r.foodId),amount:Number(r.amount),unit:String(r.unit||'گرم'),grams_per_unit:r.gramsPerUnit||null,recipe_name:r.recipeName||null}))});
+  }
+ }
+ if(meals.length>32){notify('تعداد گزینه‌های برنامه بیشتر از حد مجاز است.');return}
+ const primaryMeals=meals.filter(x=>x.option_no===1);
+ const totalFoodRows=meals.reduce((sum,x)=>sum+x.foods.length,0);
+ if(primaryMeals.length!==8||primaryMeals.some(x=>x.foods.length===0)||totalFoodRows===0){
+  notify('ثبت متوقف شد: هر ۸ وعده اصلی باید حداقل یک ماده غذایی داشته باشد. قالب را دوباره انتخاب و بررسی کن.');
+  setConnectionStatus('ثبت انجام نشد؛ اطلاعات ناقص است و چیزی در پرونده شاگرد تغییر نکرد.',false);
+  return;
+ }
+ const titleValue=document.getElementById('planTitleInput').value.trim()||'برنامه غذایی';
+ const startText=document.getElementById('planStartInput').value.trim();
+ const endText=document.getElementById('planEndInput').value.trim();
+ const startValue=startText?jalaliToIso(startText):null;
+ const endValue=endText?jalaliToIso(endText):null;
+ if(startText&&!startValue){notify('تاریخ شروع را به‌صورت شمسی و معتبر مثل ۱۴۰۵/۰۸/۲۰ وارد کن.');document.getElementById('planStartInput').focus();return}
+ if(endText&&!endValue){notify('تاریخ پایان را به‌صورت شمسی و معتبر مثل ۱۴۰۵/۰۹/۲۰ وارد کن.');document.getElementById('planEndInput').focus();return}
+ if(startValue&&endValue&&endValue<startValue){notify('تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد.');return}
+ const notesValue=document.getElementById('planNotesInput').value.trim();
+ const plan={title:titleValue,start_date:startValue,end_date:endValue,daily_calories:Number(document.getElementById('targetCaloriesInput').value)||null,protein_target:Number(document.getElementById('targetProteinInput').value)||null,carbs_target:Number(document.getElementById('targetCarbsInput').value)||null,fat_target:Number(document.getElementById('targetFatInput').value)||null,notes:notesValue}
+ builderBusy=true;const btn=document.getElementById('saveAllBtn');btn.disabled=true;btn.textContent='در حال ثبت امن برنامه…';
+ try{
+  const result=await parentBridge().save({trainee_id:String(builderTrainee.id),plan,meals});
+  if(!result||!Number.isFinite(Number(result.food_rows))||Number(result.food_rows)<1||Number(result.meal_options)<8){
+   throw new Error('تأیید نهایی سرور نشان می‌دهد غذاها یا وعده‌ها کامل ثبت نشده‌اند؛ برنامه را دوباره بررسی کن.');
+  }
+  setConnectionStatus('برنامه غذایی کامل برای '+(builderTrainee.name||'شاگرد')+' با موفقیت ثبت شد؛ نسخه قبلی حفظ شده است.',true);
+  notify('برنامه کامل در پرونده شاگرد ثبت شد.');
+ }catch(e){setConnectionStatus('ذخیره انجام نشد: '+e.message,false);notify('ذخیره انجام نشد؛ اطلاعات واردشده پاک نشده است.')}
+ finally{builderBusy=false;btn.disabled=false;btn.textContent='💾 ثبت تمام برنامه غذایی در پرونده شاگرد'}
+}
+loadBuilderContext();
+</script>
+</body></html>
