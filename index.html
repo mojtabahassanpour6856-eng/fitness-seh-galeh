@@ -2037,8 +2037,8 @@ function renderMealCoach(meals){
    const m=group.find(x=>optionNumber(x.meal_name,k.name)===n);
    if(m)return '<button type="button" class="mini '+(String(m.id)===String(selected.id)?'':'secondary')+'" aria-pressed="'+(String(m.id)===String(selected.id)?'true':'false')+'" onclick="selectMealOption(\''+k.key+'\',\''+m.id+'\')" style="flex:1;min-width:calc(50% - 8px);padding:10px;border-radius:12px;'+(String(m.id)===String(selected.id)?'border:2px solid #47d7bd;background:#174b4b;color:#fff;':'')+'">'+k.icon+' '+esc(k.name)+' '+['یک','دو','سه','چهار','پنج'][n-1]+'</button>';
    const priorExists=n===1||group.some(x=>optionNumber(x.meal_name,k.name)===n-1);
-   if(n===1||priorExists)return '<button type="button" class="mini secondary" data-meal-kind="'+k.key+'" style="flex:1;min-width:calc(50% - 8px);padding:10px;border-radius:12px" title="ساخت گزینه '+n+'">＋ '+esc(k.name)+' '+['یک','دو','سه','چهار'][n-1]+'</button>';
-   return '<button type="button" class="mini secondary" disabled style="flex:1;min-width:calc(50% - 8px);padding:10px;border-radius:12px;opacity:.45">＋ '+esc(k.name)+' '+['یک','دو','سه','چهار'][n-1]+'</button>';
+   if(n===1||priorExists)return '<button type="button" class="mini secondary" data-meal-kind="'+k.key+'" style="flex:1;min-width:calc(50% - 8px);padding:10px;border-radius:12px" title="ساخت گزینه '+n+'">＋ '+esc(k.name)+' '+['یک','دو','سه','چهار','پنج'][n-1]+'</button>';
+   return '<button type="button" class="mini secondary" disabled style="flex:1;min-width:calc(50% - 8px);padding:10px;border-radius:12px;opacity:.45">＋ '+esc(k.name)+' '+['یک','دو','سه','چهار','پنج'][n-1]+'</button>';
   }).join("");
   return '<div class="card" style="margin-bottom:14px"><h3 style="margin-top:0">'+k.icon+' '+esc(k.name)+' <span class="muted" style="font-size:12px">— گزینه موردنظر را انتخاب کن</span></h3><div class="row" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px">'+buttons+'</div><div data-active-meal-kind="'+k.key+'">'+renderCard(selected)+'</div></div>';
  }).join("");
