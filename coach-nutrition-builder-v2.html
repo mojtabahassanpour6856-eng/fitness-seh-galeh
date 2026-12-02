@@ -142,19 +142,38 @@ function nutritionTemplateHasFood(plan){
    without dropping or merging any food/recipe content. */
 function normalizeNutritionTemplateState(source){
  if(!Array.isArray(source)||source.length!==8)throw new Error('قالب باید دقیقاً ۸ وعده داشته باشد.');
- return source.map((meal,index)=>{
-  if(!meal||!Array.isArray(meal.active)||!meal.active.length)throw new Error('وعده '+(meal?.name||index+1)+' گزینه معتبری ندارد.');
+ const cleanName=value=>String(value||'').normalize('NFC').replace(/[\\s\\u200c\\u200f]/g,'');
+ const canonical=[
+  {name:'صبحانه',aliases:['صبحانه']},
+  {name:'میان‌وعده صبح',aliases:['میان‌وعدهصبح','میان‌وعدهاول','میان‌وعدهاولصبح']},
+  {name:'ناهار',aliases:['ناهار']},
+  {name:'میان‌وعده عصر',aliases:['میان‌وعدهعصر','میان‌وعدهدوم','میان‌وعدهدومعصر']},
+  {name:'شام',aliases:['شام']},
+  {name:'قبل خواب',aliases:['قبلخواب']},
+  {name:'قبل تمرین',aliases:['قبلتمرین']},
+  {name:'بعد تمرین',aliases:['بعدتمرین']}
+ ];
+ const keyed=new Map();
+ source.forEach((meal,index)=>{
+  const key=cleanName(meal?.name);
+  const match=canonical.find(item=>item.aliases.includes(key));
+  if(!match)throw new Error('نام وعده «'+(meal?.name||index+1)+'» قابل تشخیص نیست؛ برای جلوگیری از جابه‌جایی ثبت متوقف شد.');
+  if(keyed.has(match.name))throw new Error('وعده «'+match.name+'» در قالب تکراری است.');
+  keyed.set(match.name,meal);
+ });
+ return canonical.map(({name})=>{
+  const meal=keyed.get(name);
+  if(!meal)throw new Error('وعده «'+name+'» در قالب وجود ندارد.');
+  if(!Array.isArray(meal.active)||!meal.active.length)throw new Error('وعده '+name+' گزینه معتبری ندارد.');
   const active=[...new Set(meal.active.map(Number))].sort((a,b)=>a-b);
-  if(active.some(n=>!Number.isInteger(n)||n<1)||active.length>5)throw new Error('تعداد گزینه‌های وعده «'+(meal.name||index+1)+'» بیشتر از ۵ است یا شماره نامعتبر دارد.');
+  if(active.some(n=>!Number.isInteger(n)||n<1)||active.length>5)throw new Error('تعداد گزینه‌های وعده «'+name+'» بیشتر از ۵ است یا شماره نامعتبر دارد.');
   const optionKeys=Object.keys(meal.options||{}).map(Number).filter(n=>Number.isInteger(n)&&n>=1).sort((a,b)=>a-b);
   const allKeys=[...new Set([...active,...optionKeys])];
-  if(allKeys.length>5)throw new Error('در وعده «'+(meal.name||index+1)+'» بیش از ۵ محتوای گزینه وجود دارد.');
+  if(allKeys.length>5)throw new Error('در وعده «'+name+'» بیش از ۵ محتوای گزینه وجود دارد.');
   const needsCompact=allKeys.some(n=>n>5);
-  const remap={};
-  allKeys.forEach((old,n)=>{remap[old]=needsCompact?n+1:old});
-  const options={};
-  allKeys.forEach(old=>{if(meal.options&&meal.options[old]!=null)options[remap[old]]=JSON.parse(JSON.stringify(meal.options[old]))});
-  return {...JSON.parse(JSON.stringify(meal)),active:active.map(n=>remap[n]),selected:remap[Number(meal.selected)]||remap[active[0]],options};
+  const remap={};allKeys.forEach((old,n)=>{remap[old]=needsCompact?n+1:old});
+  const options={};allKeys.forEach(old=>{if(meal.options&&meal.options[old]!=null)options[remap[old]]=JSON.parse(JSON.stringify(meal.options[old]))});
+  return {...JSON.parse(JSON.stringify(meal)),name,active:active.map(n=>remap[n]),selected:remap[Number(meal.selected)]||remap[active[0]],options};
  });
 }
 
