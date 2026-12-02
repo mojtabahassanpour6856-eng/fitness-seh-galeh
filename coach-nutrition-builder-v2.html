@@ -138,6 +138,25 @@ function nutritionTemplateClient(){
 function nutritionTemplateHasFood(plan){
  return Array.isArray(plan)&&plan.some(m=>m&&m.options&&Object.values(m.options).some(o=>o&&Array.isArray(o.rows)&&o.rows.length));
 }
+/* Legacy templates may contain option 6. Compact their labels to 1..5
+   without dropping or merging any food/recipe content. */
+function normalizeNutritionTemplateState(source){
+ if(!Array.isArray(source)||source.length!==8)throw new Error('قالب باید دقیقاً ۸ وعده داشته باشد.');
+ return source.map((meal,index)=>{
+  if(!meal||!Array.isArray(meal.active)||!meal.active.length)throw new Error('وعده '+(meal?.name||index+1)+' گزینه معتبری ندارد.');
+  const active=[...new Set(meal.active.map(Number))].sort((a,b)=>a-b);
+  if(active.some(n=>!Number.isInteger(n)||n<1)||active.length>5)throw new Error('تعداد گزینه‌های وعده «'+(meal.name||index+1)+'» بیشتر از ۵ است یا شماره نامعتبر دارد.');
+  const optionKeys=Object.keys(meal.options||{}).map(Number).filter(n=>Number.isInteger(n)&&n>=1).sort((a,b)=>a-b);
+  const allKeys=[...new Set([...active,...optionKeys])];
+  if(allKeys.length>5)throw new Error('در وعده «'+(meal.name||index+1)+'» بیش از ۵ محتوای گزینه وجود دارد.');
+  const needsCompact=allKeys.some(n=>n>5);
+  const remap={};
+  allKeys.forEach((old,n)=>{remap[old]=needsCompact?n+1:old});
+  const options={};
+  allKeys.forEach(old=>{if(meal.options&&meal.options[old]!=null)options[remap[old]]=JSON.parse(JSON.stringify(meal.options[old]))});
+  return {...JSON.parse(JSON.stringify(meal)),active:active.map(n=>remap[n]),selected:remap[Number(meal.selected)]||remap[active[0]],options};
+ });
+}
 
 /* Local-only autosave for coach template drafts. This never writes trainee records. */
 const nutritionDraftStorageKey='fitness-seh-galeh:coach-nutrition-template-draft:v1';
@@ -165,7 +184,8 @@ function restoreNutritionDraft(){
   const raw=localStorage.getItem(nutritionDraftStorageKey);if(!raw)return;
   const d=JSON.parse(raw);
   if(!d||d.version!==1||!nutritionTemplateDefinitions.some(x=>x.id===d.templateId)||!Array.isArray(d.state)||!nutritionTemplateHasFood(d.state))return;
-  state.splice(0,state.length,...JSON.parse(JSON.stringify(d.state)));
+  let restoredState;try{restoredState=normalizeNutritionTemplateState(d.state)}catch(e){console.warn('Invalid legacy nutrition draft ignored',e);return}
+  state.splice(0,state.length,...restoredState);
   nutritionTemplateEditingId=d.templateId;
   const p=d.plan||{};
   const title=document.getElementById('planTitle');if(title)title.value=p.title||'';
@@ -361,7 +381,8 @@ function copyNutritionTemplate(id){
  clearTimeout(nutritionDraftTimer);
  try{localStorage.removeItem(nutritionDraftStorageKey)}catch(e){console.warn('Nutrition draft cleanup failed',e)}
  nutritionTemplateEditingId=null;
- const copiedState=JSON.parse(JSON.stringify(data.state));
+ let copiedState;
+ try{copiedState=normalizeNutritionTemplateState(data.state)}catch(e){notify(e.message||'ساختار الگو معتبر نیست.');return}
  state.splice(0,state.length,...copiedState);
  const p=data.plan||{};
  const definition=nutritionTemplateDefinitions.find(x=>x.id===id);
