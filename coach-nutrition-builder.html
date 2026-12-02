@@ -643,10 +643,18 @@ async function saveAllToTrainee(){
  const meals=[];
  for(let i=0;i<state.length;i++){
   const m=state[i];
-  for(const [displayIndex,n] of [...m.active].sort((a,b)=>a-b).entries()){
-   const o=m.options[n]||{rows:[],target:0};
-   if(o.rows.some(r=>!Number.isFinite(Number(r.amount))||Number(r.amount)<=0)){notify('مقدار غذاها را بررسی کن.');return}
-   meals.push({meal_index:i,option_no:displayIndex+1,target:Number(o.target)||0,foods:o.rows.map(r=>({food_id:Number(r.foodId),amount:Number(r.amount),unit:String(r.unit||'گرم'),grams_per_unit:r.gramsPerUnit||null,recipe_name:r.recipeName||null}))});
+  // Validate persisted/template state before sending it to the database.
+  const activeOptions=[...new Set((Array.isArray(m.active)?m.active:[]).map(Number))].sort((a,b)=>a-b);
+  if(i<0||i>7||activeOptions.length<1||activeOptions.length>4||activeOptions.some(n=>!Number.isInteger(n)||n<1||n>4)){
+   notify('ساختار گزینه‌های وعده «'+(m.name||('شماره '+(i+1)))+'» نامعتبر است؛ گزینه‌ها را دوباره انتخاب کن.');
+   setConnectionStatus('ثبت متوقف شد: شماره وعده یا گزینه خارج از محدوده مجاز است؛ اطلاعات شاگرد تغییر نکرد.',false);
+   return;
+  }
+  for(const n of activeOptions){
+   const o=m.options&&m.options[n]||{rows:[],target:0};
+   if(!Array.isArray(o.rows)||o.rows.some(r=>!Number.isFinite(Number(r.amount))||Number(r.amount)<=0)){notify('مقدار غذاها را بررسی کن.');return}
+   // Preserve the actual option number (1–4); do not renumber gaps in the active list.
+   meals.push({meal_index:i,option_no:n,target:Number(o.target)||0,foods:o.rows.map(r=>({food_id:Number(r.foodId),amount:Number(r.amount),unit:String(r.unit||'گرم'),grams_per_unit:r.gramsPerUnit||null,recipe_name:r.recipeName||null}))});
   }
  }
  if(meals.length>32){notify('تعداد گزینه‌های برنامه بیشتر از حد مجاز است.');return}
