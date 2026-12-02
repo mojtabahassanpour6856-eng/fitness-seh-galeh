@@ -704,7 +704,7 @@ async function saveAllToTrainee(){
    const o=m.options&&m.options[n]||{rows:[],target:0};
    if(!Array.isArray(o.rows)||o.rows.some(r=>!Number.isFinite(Number(r.amount))||Number(r.amount)<=0)){notify('مقدار غذاها را بررسی کن.');return}
    // Preserve the actual option number (1–5); do not renumber gaps in the active list.
-   meals.push({meal_index:i,option_no:n,target:Number(o.target)||0,foods:o.rows.map(r=>({food_id:Number(r.foodId),amount:Number(r.amount),unit:String(r.unit||'گرم'),grams_per_unit:r.gramsPerUnit||null,recipe_name:r.recipeName||null}))});
+   meals.push({meal_index:i,meal_name:m.name,option_no:n,target:Number(o.target)||0,foods:o.rows.map(r=>({food_id:Number(r.foodId),amount:Number(r.amount),unit:String(r.unit||'گرم'),grams_per_unit:r.gramsPerUnit||null,recipe_name:r.recipeName||null}))});
   }
  }
  if(meals.length>40){notify('تعداد گزینه‌های برنامه بیشتر از حد مجاز است.');return}
