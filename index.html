@@ -15316,7 +15316,6 @@ window.sehResetTurnstile=function(){};
    checkClient();
    const sessionIndex=active;
    const sessionName=names[sessionIndex];
-   if(ambiguousSessionLayouts.has(sessionIndex))throw new Error('ترتیب قدیمی حرکات این جلسه با ردیف‌های جدول قابل تطبیق قطعی نیست؛ برای جلوگیری از جابه‌جایی حرکت‌ها، ذخیره متوقف شد.');
    capture();ensureDay();
    const traineeId=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    if(!traineeId)return alert('اول شاگرد را انتخاب کنید.');
@@ -15359,6 +15358,7 @@ window.sehResetTurnstile=function(){};
      const existingGroups=rowGroups(sessionRows);
      // Map persisted groups to their physical table row using sort_order, not
      // the compact array position. Empty rows make those indexes different.
+     // Do not use existingGroups[r.index]: compact group indexes shift when blank rows exist.
      const existingByRow=new Map();
      for(const group of existingGroups){
        const first=group[0];
