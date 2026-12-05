@@ -15480,6 +15480,12 @@ window.sehResetTurnstile=function(){};
        if(button){button.disabled=true;button.textContent='در حال ذخیره جلسه…';}
        renderTabs();
        try{return await validateAndSaveSession();}
+       catch(e){
+         // Catch preflight errors too (for example an ambiguous legacy session layout).
+         // Without this guard the promise could reject silently before the inner save try/catch.
+         console.error('ذخیره جلسه پیش از شروع عملیات متوقف شد',e);
+         alert('ذخیره جلسه انجام نشد. هیچ حرکت قدیمی عمداً حذف نشد.\\n'+(e?.message||String(e)));
+       }
        finally{
          saveInFlight=false;
          if(button)button.disabled=false;
