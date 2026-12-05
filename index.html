@@ -4836,32 +4836,40 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
   window.loadWorkoutForClient=async function(){
     const traineeId=currentTraineeId();
     const requestId=++workoutRequestSeq;
+    let loadStage='آماده‌سازی دریافت برنامه';
     if(!traineeId){currentWorkoutPlanId=null;workoutPlanOwnerId=null;workoutExercisesCache=[];setWorkoutMessage('ابتدا شاگرد را انتخاب کنید.');return;}
-    // Keep the current trainee's last successfully loaded plan visible while refreshing.
-    // Only clear state when switching to a different trainee.
     if(!same(workoutPlanOwnerId,traineeId)){
       currentWorkoutPlanId=null;workoutPlanOwnerId=null;workoutExercisesCache=[];
     }
     try{
-      const plans=await sbGet(`/trainee_workout_plans?trainee_id=eq.${encodeURIComponent(traineeId)}&select=*&order=plan_date.desc.nullslast,created_at.desc`);
+      loadStage='دریافت فهرست برنامه‌ها';
+      const plans=await sbGet('/trainee_workout_plans?trainee_id=eq.'+encodeURIComponent(traineeId)+'&select=*&order=plan_date.desc.nullslast,created_at.desc&limit=10');
       if(requestId!==workoutRequestSeq||!same(currentTraineeId(),traineeId))return;
-      const plan=plans[0]||null;
+      let plan=plans[0]||null,rows=[];
+      // If a newer duplicate plan is empty, use the newest plan that actually
+      // has movements. Never merge rows from different plans.
+      for(const candidate of plans){
+        loadStage='دریافت حرکات برنامه '+String(candidate.id);
+        const candidateRows=await sbGet('/trainee_workout_exercises?workout_plan_id=eq.'+encodeURIComponent(candidate.id)+'&select=*&order=sort_order.asc,created_at.asc');
+        if(requestId!==workoutRequestSeq||!same(currentTraineeId(),traineeId))return;
+        if(candidateRows.length){plan=candidate;rows=candidateRows;break;}
+      }
+      const usedOlderPlan=!!(plan&&plans[0]&&!same(plan.id,plans[0].id));
       if(!plan){
         currentWorkoutPlanId=null;workoutPlanOwnerId=traineeId;workoutExercisesCache=[];
         if(byId('workoutTitle'))byId('workoutTitle').value='';
+        if(byId('workoutStartDate'))byId('workoutStartDate').value='';
         if(byId('workoutGoal'))byId('workoutGoal').value=currentClient?.goal||'';
         if(byId('workoutNotes'))byId('workoutNotes').value='';
         if(typeof window.renderWorkoutList==='function')window.renderWorkoutList([],{});else setWorkoutMessage('برای این شاگرد هنوز برنامه تمرینی ثبت نشده است.');
         return;
       }
-      // Recover exercises saved across accidental duplicate plans for this same trainee.
-      // Do not delete or rewrite any existing database rows.
-      const rowGroups=await Promise.all(plans.map(p=>sbGet(`/trainee_workout_exercises?workout_plan_id=eq.${encodeURIComponent(p.id)}&select=*&order=sort_order.asc,created_at.asc`)));
-      if(requestId!==workoutRequestSeq||!same(currentTraineeId(),traineeId))return;
-      const rows=rowGroups.flat().sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||String(a.created_at||'').localeCompare(String(b.created_at||''))||Number(a.id)-Number(b.id));
       const ids=[...new Set(rows.map(x=>x.exercise_id).filter(x=>x!=null))];
       let exercises=[];
-      if(ids.length)exercises=await sbGet(`/exercises?id=in.(${ids.map(encodeURIComponent).join(',')})&select=id,name`);
+      if(ids.length){
+        loadStage='دریافت نام حرکات';
+        exercises=await sbGet('/exercises?id=in.('+ids.map(encodeURIComponent).join(',')+')&select=id,name');
+      }
       if(requestId!==workoutRequestSeq||!same(currentTraineeId(),traineeId))return;
       const names=Object.fromEntries(exercises.map(x=>[String(x.id),x.name]));
       currentWorkoutPlanId=plan.id;workoutPlanOwnerId=traineeId;workoutExercisesCache=rows;
@@ -4870,18 +4878,27 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
       if(byId('workoutGoal'))byId('workoutGoal').value=plan.goal||'';
       if(byId('workoutNotes'))byId('workoutNotes').value=plan.notes||'';
       if(typeof window.renderWorkoutList==='function')window.renderWorkoutList(rows,names);
+      if(usedOlderPlan){
+        const box=byId('workoutList');
+        if(box){
+          let warning=byId('workoutLoadWarning');
+          if(!warning){warning=document.createElement('p');warning.id='workoutLoadWarning';warning.className='muted';box.prepend(warning);}
+          warning.textContent='⚠️ آخرین برنامه ثبت‌شده خالی بود؛ برای جلوگیری از ناپدیدشدن حرکات، آخرین برنامه دارای حرکت نمایش داده شد. هیچ برنامه یا حرکتی حذف یا ادغام نشده است.';
+        }
+      }else{
+        const warning=byId('workoutLoadWarning');if(warning)warning.remove();
+      }
     }catch(e){
       if(requestId===workoutRequestSeq&&same(currentTraineeId(),traineeId)){
-        console.error('Load workout failed:',e);
-        // Never replace a previously rendered workout with an empty/error panel
-        // after a transient refresh failure; the database rows are not deleted here.
+        console.error('Load workout failed at '+loadStage+':',e);
+        const detail=String(e?.message||e||'خطای نامشخص').slice(0,220);
         const box=byId('workoutList');
         if((workoutExercisesCache||[]).length && box){
           let warning=byId('workoutLoadWarning');
           if(!warning){warning=document.createElement('p');warning.id='workoutLoadWarning';warning.className='muted';box.prepend(warning);}
-          warning.textContent='⚠️ تازه‌سازی فهرست کامل نشد؛ حرکات قبلی نگه داشته شده‌اند. اتصال را بررسی کنید و دوباره تازه‌سازی کنید.';
+          warning.textContent='⚠️ تازه‌سازی در مرحله «'+loadStage+'» کامل نشد؛ فهرست قبلی حفظ شده است. '+detail;
         }else{
-          setWorkoutMessage('دریافت برنامه تمرینی انجام نشد؛ این خطا به‌تنهایی به معنی حذف حرکات نیست. اتصال و مجوزهای دیتابیس را بررسی کنید.');
+          setWorkoutMessage('دریافت برنامه در مرحله «'+loadStage+'» ناموفق بود. '+detail+'؛ اطلاعات ذخیره‌شده حذف نشده‌اند.');
         }
       }
     }
@@ -4911,6 +4928,11 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
     if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!Number.isFinite(Date.parse(startDate+'T00:00:00Z'))){alert('تاریخ شروع برنامه معتبر نیست. مقدار دریافت‌شده: «'+String(dateInput?.value||'خالی')+'». لطفاً تاریخ را از تقویم انتخاب کنید.');return;}
     if(dateInput && dateInput.value!==startDate)dateInput.value=startDate;
     const body={trainee_id:traineeId,title:(byId('workoutTitle')?.value||'').trim()||'برنامه تمرینی',plan_date:startDate,goal:(byId('workoutGoal')?.value||'').trim()||null,notes:(byId('workoutNotes')?.value||'').trim()||null};
+    // Prevent double taps from creating duplicate plans while a slow save is pending.
+    if(window.__sehWorkoutPlanSaving)return;
+    window.__sehWorkoutPlanSaving=true;
+    const saveButton=document.querySelector('button[onclick="saveWorkoutPlan()"]');
+    if(saveButton){saveButton.disabled=true;saveButton.dataset.originalText=saveButton.textContent;saveButton.textContent='در حال ذخیره برنامه…';}
     try{
       let savedId=ownedPlanId;
       let savedRow=null;
@@ -4940,6 +4962,10 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
         alert('برنامه تمرینی و تاریخ شروع با موفقیت ذخیره و از پاسخ پایگاه داده تأیید شد.');
       }
     }catch(e){alert('ذخیره برنامه تمرینی انجام نشد.\n'+(e.message||String(e)));}
+    finally{
+      window.__sehWorkoutPlanSaving=false;
+      if(saveButton){saveButton.disabled=false;saveButton.textContent=saveButton.dataset.originalText||'💾 ذخیره برنامه تمرینی';delete saveButton.dataset.originalText;}
+    }
   };
 
   window.addWorkoutExercise=async function(){
@@ -14969,6 +14995,7 @@ window.sehResetTurnstile=function(){};
  const names=['جلسه اول','جلسه دوم','جلسه سوم','جلسه چهارم','جلسه پنجم','جلسه ششم'];
  const drafts=Array.from({length:6},()=>null);
  let active=0, clientKey=null, hydrating=false, saveInFlight=false, legacyUnassignedRows=false, legacyUnassignedCount=0, legacyPreviewOnly=false;
+ const ambiguousSessionLayouts=new Set();
  const exerciseLabels={};
  const $=id=>document.getElementById(id);
  const same=(a,b)=>String(a??'')===String(b??'');
@@ -15000,9 +15027,15 @@ window.sehResetTurnstile=function(){};
    reps.placeholder=preset[0];
    reps.setAttribute('aria-label',preset[1]+' ردیف '+(tr.dataset.row||''));
    sets.setAttribute('aria-label',(system==='fst7'?'تعداد ست FST-7':'تعداد ست')+' ردیف '+(tr.dataset.row||''));
-   if(userChanged && system==='fst7' && (!sets.value||sets.value==='3'))sets.value='7';
-   if(userChanged && system==='twenty_one' && (!reps.value||reps.value==='10'||reps.value==='30 ثانیه'))reps.value='7+7+7';
-   if(userChanged && system==='timed' && (!reps.value||reps.value==='10'||!/^\\d+\\s*(ثانیه)?$/.test(reps.value.trim())))reps.value='30 ثانیه';
+   if(userChanged && system==='fst7' && (!sets.value||sets.value==='3')){
+     sets.value='7';sets.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+   if(userChanged && system==='twenty_one' && (!reps.value||reps.value==='10'||reps.value==='30 ثانیه')){
+     reps.value='7+7+7';reps.dispatchEvent(new Event('input',{bubbles:true}));
+   }
+   if(userChanged && system==='timed' && (!reps.value||reps.value==='10'||!/^\\d+\\s*(ثانیه)?$/.test(reps.value.trim()))){
+     reps.value='30 ثانیه';reps.dispatchEvent(new Event('input',{bubbles:true}));
+   }
    let editor=tr.querySelector('.w9-special-controls');
    if(!editor){
      editor=document.createElement('div');editor.className='w9-special-controls';editor.hidden=true;
@@ -15013,6 +15046,8 @@ window.sehResetTurnstile=function(){};
    const oldMode=editor.dataset.mode||'';
    if(mode==='none'){
      editor.hidden=true;reps.hidden=false;reps.style.display='';
+     const repsChoice=touchChoiceFor(tr,'w9-reps');if(repsChoice)repsChoice.hidden=false;
+     reps.dispatchEvent(new Event('input',{bubbles:true}));
      editor.replaceChildren();editor.dataset.mode='none';return;
    }
    const defaults=mode==='three'?['7','7','7']:(mode==='stages'?['12','10','8']:['3','1','2']);
@@ -15042,38 +15077,60 @@ window.sehResetTurnstile=function(){};
      editor.querySelectorAll('.w9-special-part').forEach((input,i)=>{if(parts[i]!=null&&parts[i]!=='')input.value=parts[i];});
    }
    editor.hidden=false;reps.hidden=true;reps.style.display='none';
+   const repsChoice=touchChoiceFor(tr,'w9-reps');if(repsChoice)repsChoice.hidden=true;
    editor.querySelectorAll('.w9-special-part').forEach((input,i)=>{input.value=parts[i]||defaults[i];});
    reps.value=mode==='three'?Array.from(editor.querySelectorAll('.w9-special-part')).map(x=>x.value||'7').join('+'):(mode==='stages'?Array.from(editor.querySelectorAll('.w9-special-part')).map(x=>x.value||'12').join('/'):Array.from(editor.querySelectorAll('.w9-special-part')).map(x=>x.value||'3').join('-'));
+   reps.dispatchEvent(new Event('input',{bubbles:true}));
  }
 
  function table(){return $('workoutNineTable');}
+ function touchChoiceFor(tr,cls){
+   const labels={ 'w9-sets':'انتخاب تعداد ست','w9-reps':'انتخاب تعداد تکرار','w9-rest':'انتخاب استراحت به ثانیه' };
+   return tr.querySelector('.seh-touch-choice-select[aria-label="'+labels[cls]+'"]');
+ }
  function getField(tr,cls){
-   const input=tr.querySelector('.'+cls);if(!input)return '';
-   // Specialized editors serialize their values into the real reps input.
-   // Ignore the legacy touch-choice proxy while that editor is active; its
-   // fixed numeric options cannot represent values such as 7+7+7 or 3-1-2.
-   if(cls==='w9-reps'&&tr.querySelector('.w9-special-controls:not([hidden])'))return input.value;
-   const next=input.nextElementSibling;
-   return next&&next.classList.contains('seh-touch-choice-select')?next.value:input.value;
+   const input=tr.querySelector('.'+cls);
+   if(!input)return '';
+   // On touch devices the visible select is the control the coach actually edits.
+   // Treat its selected value as authoritative when visible, then mirror it into
+   // the hidden source input so draft capture and database writes cannot diverge.
+   const choice=touchChoiceFor(tr,cls);
+   if(choice&&!choice.hidden&&choice.value!==''){
+     if(input.value!==choice.value)input.value=choice.value;
+     return String(choice.value);
+   }
+   return String(input.value??'');
  }
  function setField(tr,cls,value){
    const input=tr.querySelector('.'+cls);if(!input)return;
-   input.value=String(value??'');
-   const next=input.nextElementSibling;
-   if(next&&next.classList.contains('seh-touch-choice-select')){const v=String(value??'');if(!Array.from(next.options).some(o=>o.value===v)){const option=document.createElement('option');option.value=v;option.textContent=v;next.appendChild(option);}next.value=v;}
+   const v=String(value??'');input.value=v;
+   const choice=touchChoiceFor(tr,cls);
+   if(choice){
+     if(!Array.from(choice.options).some(o=>o.value===v)){
+       const option=document.createElement('option');option.value=v;option.textContent=v;choice.appendChild(option);
+     }
+     choice.value=v;
+   }
    input.dispatchEvent(new Event('input',{bubbles:true}));
    input.dispatchEvent(new Event('change',{bubbles:true}));
  }
  function capture(){
    const t=table();if(!t)return;
-   drafts[active]=Array.from(t.querySelectorAll('tbody tr')).map(tr=>({
-     exercise:tr.querySelector('.w9-exercise')?.value||'',
-     checked:Array.from(tr.querySelectorAll('.w9-exercise-check:checked')).map(x=>x.value),
-     system:tr.querySelector('.w9-system')?.value||'normal',
-     rest:getField(tr,'w9-rest')||'60',
-     reps:getField(tr,'w9-reps')||'10',
-     sets:getField(tr,'w9-sets')||'3'
-   }));
+   // Save prescriptions only for rows that actually contain a selected movement.
+   // Empty rows must always return to the independent 3 x 10 / 60s defaults
+   // instead of carrying edited values into another session.
+   drafts[active]=Array.from(t.querySelectorAll('tbody tr')).map(tr=>{
+     const exercise=tr.querySelector('.w9-exercise')?.value||'';
+     const checked=Array.from(tr.querySelectorAll('.w9-exercise-check:checked')).map(x=>x.value);
+     if(!exercise&&!checked.length)return null;
+     return {
+       exercise,checked,
+       system:tr.querySelector('.w9-system')?.value||'normal',
+       rest:getField(tr,'w9-rest')||'60',
+       reps:getField(tr,'w9-reps')||'10',
+       sets:getField(tr,'w9-sets')||'3'
+     };
+   });
  }
  function ensureDay(){
    let day=$('workoutDay');
@@ -15086,7 +15143,7 @@ window.sehResetTurnstile=function(){};
  }
  function renderTabs(){
    const box=$('sehWorkoutSessionCards');if(!box)return;
-   const warning=legacyUnassignedRows?'<div role="status" style="grid-column:1/-1;background:#fff3cd;color:#624b12;border:1px solid #e1c56b;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">'+(legacyPreviewOnly?'این برنامه قدیمی '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد. حرکات در جلسه اول فقط برای مشاهده نشان داده شده‌اند؛ ذخیره و ویرایش تا مشخص‌شدن جلسهٔ واقعی متوقف است تا هیچ حرکت اشتباهی جابه‌جا یا حذف نشود. جدول در صورت نیاز به‌طور خودکار گسترش می‌یابد.':'این برنامه '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد. برای جلوگیری از انتساب اشتباه، ذخیره جلسه‌ای که حرکات قدیمی آن قابل تشخیص نیست متوقف می‌شود.')+'</div>':'';box.innerHTML=warning+names.map((name,i)=>'<button type="button" class="seh-session-card'+(i===active?' active':'')+'" data-session-index="'+i+'" aria-pressed="'+(i===active?'true':'false')+'">'+name+'<span class="seh-session-count">'+(drafts[i]&&drafts[i].some(r=>r&&(r.exercise||r.checked.length))?'دارای اطلاعات':'')+'</span></button>').join('');
+   const warning=legacyUnassignedRows?'<div role="status" style="grid-column:1/-1;background:#fff3cd;color:#624b12;border:1px solid #e1c56b;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">'+(legacyPreviewOnly?'این برنامه قدیمی '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد. حرکات در جلسه اول فقط برای مشاهده نشان داده شده‌اند؛ ذخیره و ویرایش تا مشخص‌شدن جلسهٔ واقعی متوقف است تا هیچ حرکت اشتباهی جابه‌جا یا حذف نشود. جدول در صورت نیاز به‌طور خودکار گسترش می‌یابد.':'این برنامه '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد. برای جلوگیری از انتساب اشتباه، ذخیره جلسه‌ای که حرکات قدیمی آن قابل تشخیص نیست متوقف می‌شود.')+'</div>':'';const layoutWarning=ambiguousSessionLayouts.has(active)?'<div role="status" style="grid-column:1/-1;background:#fff0e8;color:#8a3515;border:1px solid #e4a17e;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">چیدمان ذخیره‌شده این جلسه از قالب قدیمی است و شماره ردیف‌های اصلی با اطمینان قابل تشخیص نیست. حرکات فقط برای مشاهده بارگذاری شده‌اند و ذخیره این جلسه تا تعیین چیدمان دقیق غیرفعال است.</div>':'';box.innerHTML=warning+layoutWarning+names.map((name,i)=>'<button type="button" class="seh-session-card'+(i===active?' active':'')+'" data-session-index="'+i+'" aria-pressed="'+(i===active?'true':'false')+'">'+name+'<span class="seh-session-count">'+(drafts[i]&&drafts[i].some(r=>r&&(r.exercise||r.checked.length))?'دارای اطلاعات':'')+'</span></button>').join('');
    box.querySelectorAll('[data-session-index]').forEach(btn=>btn.addEventListener('click',()=>{
      if(saveInFlight)return;
      const next=Number(btn.dataset.sessionIndex);if(!Number.isInteger(next)||next<0||next>5||next===active)return;
@@ -15097,7 +15154,7 @@ window.sehResetTurnstile=function(){};
    const now=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    if(clientKey!==now){
      const hadPreviousClient=!!clientKey;
-     clientKey=now;active=0;legacyUnassignedRows=false;legacyUnassignedCount=0;legacyPreviewOnly=false;
+     clientKey=now;active=0;legacyUnassignedRows=false;legacyUnassignedCount=0;legacyPreviewOnly=false;ambiguousSessionLayouts.clear();
      for(let i=0;i<6;i++)drafts[i]=null;
      if(hadPreviousClient){const t=table();if(t)t.querySelectorAll('tbody tr').forEach(resetRow);}
    }
@@ -15147,8 +15204,11 @@ window.sehResetTurnstile=function(){};
    const data=drafts[active];ensureTableRows(Math.max(9,data?data.length:9));
    const rows=Array.from(t.querySelectorAll('tbody tr'));
    rows.forEach((tr,i)=>{
+     // Hard-reset every physical row before applying this session's own snapshot.
+     // This prevents stale DOM values / touch-select proxies from leaking across tabs.
+     resetRow(tr);
      const r=data&&data[i];
-     if(!r){resetRow(tr);return;}
+     if(!r)return;
      const ids=['superset','triset','giant'].includes(r.system)?(r.checked||[]):(r.exercise?[r.exercise]:[]);
      ids.forEach(id=>ensureRowExercise(tr,id));
      const sys=tr.querySelector('.w9-system');if(sys){sys.value=r.system||'normal';sys.dispatchEvent(new Event('change',{bubbles:true}));}
@@ -15163,6 +15223,28 @@ window.sehResetTurnstile=function(){};
      if(box)box.hidden=true;
      setField(tr,'w9-rest',r.rest||'60');setField(tr,'w9-reps',r.reps||'10');setField(tr,'w9-sets',r.sets||'3');
      if(window.__sehRefreshNinePicker)window.__sehRefreshNinePicker(tr);
+   });
+   // Final authoritative pass: after all system/picker events have run, force
+   // genuinely empty rows back to the session defaults in both source inputs
+   // and their visible touch-choice controls. This prevents a stale reps
+   // dropdown value from surviving a tab switch when no movement is selected.
+   rows.forEach(tr=>{
+     // Defaults belong to the active session, not to the physical table row.
+     // Only a row with a movement selected may keep values from this session's draft.
+     const hasMovement=!!(tr.querySelector('.w9-exercise')?.value||
+       tr.querySelector('.w9-exercise-check:checked'));
+     if(hasMovement)return;
+     [['w9-sets','3'],['w9-reps','10'],['w9-rest','60']].forEach(([cls,value])=>{
+       const input=tr.querySelector('.'+cls);
+       if(input)input.value=value;
+       const choice=touchChoiceFor(tr,cls);
+       if(choice){
+         if(!Array.from(choice.options).some(option=>option.value===value)){
+           const option=document.createElement('option');option.value=value;option.textContent=value;choice.appendChild(option);
+         }
+         choice.value=value;
+       }
+     });
    });
    ensureDay();
  }
@@ -15179,7 +15261,7 @@ window.sehResetTurnstile=function(){};
  async function hydrateDrafts(){
    const traineeId=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    const planId=typeof currentWorkoutPlanId!=='undefined'&&currentWorkoutPlanId!=null?String(currentWorkoutPlanId):'';
-   if(!traineeId||!planId){for(let i=0;i<6;i++)drafts[i]=null;legacyUnassignedRows=false;legacyUnassignedCount=0;legacyPreviewOnly=false;return true;}
+   if(!traineeId||!planId){ambiguousSessionLayouts.clear();for(let i=0;i<6;i++)drafts[i]=null;legacyUnassignedRows=false;legacyUnassignedCount=0;legacyPreviewOnly=false;return true;}
    hydrating=true;
    try{
      const rows=await sbGet('/trainee_workout_exercises?workout_plan_id=eq.'+encodeURIComponent(planId)+'&select=*&order=sort_order.asc,created_at.asc');
@@ -15193,15 +15275,32 @@ window.sehResetTurnstile=function(){};
        }catch(e){console.warn('نام بعضی حرکات ذخیره‌شده دریافت نشد',e);}
      }
      if(!same(currentClient?.id,traineeId)||!same(currentWorkoutPlanId,planId))return;
+     ambiguousSessionLayouts.clear();
      for(let day=0;day<6;day++){
        let dayRows=rows.filter(r=>String(r.training_day||'')===names[day]);if(day===0&&legacyPreviewOnly)dayRows=unassignedRows;
        const groups=rowGroups(dayRows);
-       drafts[day]=groups.map(group=>{
+       const makeDraft=group=>{
          const first=group[0],grouped=['superset','triset','giant'].includes(first.training_system);
          const exerciseIds=group.map(x=>String(x.exercise_id));
          return {exercise:grouped?'':exerciseIds[0]||'',checked:grouped?exerciseIds:[],system:first.training_system||'normal',rest:String(first.rest_seconds??60),reps:String(first.reps??10),sets:String(first.sets??3)};
+       };
+       const rowIndexes=groups.map(group=>{
+         const order=Number(group[0]?.sort_order);
+         return Number.isInteger(order)&&order>=10&&order%10===0?(order/10)-1:-1;
        });
-       if(drafts[day].length<9)drafts[day]=drafts[day].concat(Array.from({length:9-drafts[day].length},()=>null));
+       let layoutIsExact=rowIndexes.every((rowIndex,index)=>rowIndex>=0&&rowIndex<100&&rowIndexes.indexOf(rowIndex)===index);
+       // Sessions may expand beyond the initial nine rows. Allocate enough slots for
+       // the highest verified persisted row instead of misclassifying row 10 as legacy.
+       const slotCount=Math.max(9,...rowIndexes.filter(rowIndex=>rowIndex>=0&&rowIndex<100).map(rowIndex=>rowIndex+1));
+       const slots=Array(slotCount).fill(null);
+       if(layoutIsExact){
+         groups.forEach((group,index)=>{slots[rowIndexes[index]]=makeDraft(group);});
+         drafts[day]=slots;
+       }else{
+         ambiguousSessionLayouts.add(day);
+         drafts[day]=groups.map(makeDraft);
+         if(drafts[day].length<9)drafts[day]=drafts[day].concat(Array.from({length:9-drafts[day].length},()=>null));
+       }
      }
      renderTabs();
      return true;
@@ -15257,10 +15356,29 @@ window.sehResetTurnstile=function(){};
        throw new Error('در این برنامه حرکات قدیمی بدون برچسب جلسه وجود دارد؛ برای جلوگیری از ساختن جلسه تکراری، ذخیره متوقف شد و هیچ حرکت قدیمی حذف نشد.');
      }
      const existingGroups=rowGroups(sessionRows);
+     // Map persisted groups to their physical table row using sort_order, not
+     // the compact array position. Empty rows make those indexes different.
+     // Do not use existingGroups[r.index]: compact group indexes shift when blank rows exist.
+     const existingByRow=new Map();
+     for(const group of existingGroups){
+       const first=group[0];
+       const order=Number(first?.sort_order);
+       if(!Number.isInteger(order)||order<10||order%10!==0){
+         throw new Error('ترتیب یکی از حرکات ذخیره‌شده قابل تشخیص نیست؛ برای جلوگیری از تطبیق اشتباه، ذخیره متوقف شد.');
+       }
+       const rowIndex=(order/10)-1;
+       if(existingByRow.has(rowIndex)){
+         throw new Error('برای یک ردیف چند گروه ذخیره‌شده پیدا شد؛ برای جلوگیری از حذف یا جایگزینی حرکت اشتباه، ذخیره متوقف شد.');
+       }
+       if(group.some(item=>Math.floor((Number(item.sort_order)||0)/10)!==rowIndex+1)){
+         throw new Error('حرکات یک گروه در ردیف‌های متفاوت ثبت شده‌اند؛ ذخیره امن متوقف شد.');
+       }
+       existingByRow.set(rowIndex,group);
+     }
      const stale=[];
      const inserts=[];
      for(let i=0;i<wanted.length;i++){
-       const r=wanted[i],oldGroup=existingGroups[r.index]||[];
+       const r=wanted[i],oldGroup=existingByRow.get(r.index)||[];
        let groupKey=null;
        if(r.groupMode)groupKey=oldGroup.length&&oldGroup[0].group_key?oldGroup[0].group_key:'W9-'+Date.now().toString(36).toUpperCase()+'-'+active+'-'+r.index;
        for(let j=0;j<r.exerciseIds.length;j++){
@@ -15276,8 +15394,8 @@ window.sehResetTurnstile=function(){};
        }
        }
      const wantedByIndex=new Map(wanted.map(r=>[r.index,r]));
-     for(let rowIndex=0;rowIndex<existingGroups.length;rowIndex++){
-       const oldGroup=existingGroups[rowIndex],desired=wantedByIndex.get(rowIndex);
+     for(const [rowIndex,oldGroup] of existingByRow){
+       const desired=wantedByIndex.get(rowIndex);
        if(!desired){stale.push(...oldGroup);continue;}
        if(oldGroup.length>desired.exerciseIds.length)stale.push(...oldGroup.slice(desired.exerciseIds.length));
      }
@@ -15364,6 +15482,12 @@ window.sehResetTurnstile=function(){};
        if(button){button.disabled=true;button.textContent='در حال ذخیره جلسه…';}
        renderTabs();
        try{return await validateAndSaveSession();}
+       catch(e){
+         // Catch preflight errors too (for example an ambiguous legacy session layout).
+         // Without this guard the promise could reject silently before the inner save try/catch.
+         console.error('ذخیره جلسه پیش از شروع عملیات متوقف شد',e);
+         alert('ذخیره جلسه انجام نشد. هیچ حرکت قدیمی عمداً حذف نشد.\\n'+(e?.message||String(e)));
+       }
        finally{
          saveInFlight=false;
          if(button)button.disabled=false;
