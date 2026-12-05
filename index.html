@@ -15284,15 +15284,17 @@ window.sehResetTurnstile=function(){};
          const exerciseIds=group.map(x=>String(x.exercise_id));
          return {exercise:grouped?'':exerciseIds[0]||'',checked:grouped?exerciseIds:[],system:first.training_system||'normal',rest:String(first.rest_seconds??60),reps:String(first.reps??10),sets:String(first.sets??3)};
        };
-       const slots=Array(9).fill(null);
-       let layoutIsExact=true;
-       groups.forEach(group=>{
+       const rowIndexes=groups.map(group=>{
          const order=Number(group[0]?.sort_order);
-         const rowIndex=(order/10)-1;
-         if(!Number.isInteger(order)||order<10||order%10!==0||rowIndex>=100||slots[rowIndex]!==null)layoutIsExact=false;
+         return Number.isInteger(order)&&order>=10&&order%10===0?(order/10)-1:-1;
        });
+       let layoutIsExact=rowIndexes.every((rowIndex,index)=>rowIndex>=0&&rowIndex<100&&rowIndexes.indexOf(rowIndex)===index);
+       // Sessions may expand beyond the initial nine rows. Allocate enough slots for
+       // the highest verified persisted row instead of misclassifying row 10 as legacy.
+       const slotCount=Math.max(9,...rowIndexes.filter(rowIndex=>rowIndex>=0&&rowIndex<100).map(rowIndex=>rowIndex+1));
+       const slots=Array(slotCount).fill(null);
        if(layoutIsExact){
-         groups.forEach(group=>{slots[(Number(group[0].sort_order)/10)-1]=makeDraft(group);});
+         groups.forEach((group,index)=>{slots[rowIndexes[index]]=makeDraft(group);});
          drafts[day]=slots;
        }else{
          ambiguousSessionLayouts.add(day);
