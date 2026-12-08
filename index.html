@@ -15258,6 +15258,15 @@ window.sehResetTurnstile=function(){};
    });
    return Array.from(map.values()).sort((a,b)=>(Number(a[0].sort_order)||0)-(Number(b[0].sort_order)||0));
  }
+ // Accept only the unambiguous legacy layout: one exercise per row,
+ // no group keys, and a contiguous sequence of integer sort_order values.
+ function legacyCompactRowIndexes(groups){
+   if(!groups.length||groups.some(group=>group.length!==1||group[0].group_key))return null;
+   const orders=groups.map(group=>Number(group[0].sort_order));
+   if(orders.some(order=>!Number.isInteger(order)||order<1))return null;
+   if(!orders.every((order,index)=>index===0||order===orders[0]+index))return null;
+   return groups.map((group,index)=>index);
+ }
  async function hydrateDrafts(){
    const traineeId=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    const planId=typeof currentWorkoutPlanId!=='undefined'&&currentWorkoutPlanId!=null?String(currentWorkoutPlanId):'';
@@ -15288,6 +15297,10 @@ window.sehResetTurnstile=function(){};
          const order=Number(group[0]?.sort_order);
          return Number.isInteger(order)&&order>=10&&order%10===0?(order/10)-1:-1;
        });
+       // Legacy compact rows have no explicit 10-step row indexes; map only
+       // the strictly verifiable contiguous single-exercise format.
+       const legacyIndexes=legacyCompactRowIndexes(groups);
+       if(legacyIndexes)rowIndexes.splice(0,rowIndexes.length,...legacyIndexes);
        let layoutIsExact=rowIndexes.every((rowIndex,index)=>rowIndex>=0&&rowIndex<100&&rowIndexes.indexOf(rowIndex)===index);
        // Sessions may expand beyond the initial nine rows. Allocate enough slots for
        // the highest verified persisted row instead of misclassifying row 10 as legacy.
