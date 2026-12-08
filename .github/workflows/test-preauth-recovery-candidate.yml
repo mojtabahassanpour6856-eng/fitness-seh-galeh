@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - 'supabase/functions/trainee-password-recovery-preauth/**'
+      - 'supabase/functions/trainee-password-recovery/**'
+      - 'supabase/candidate-migrations/**'
+      - 'auth-v2/dist/assets/auth-v2.js'
+      - 'index.html'
+      - 'tests/preauth-release-contract.test.mjs'
       - '.github/workflows/test-preauth-recovery-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -16,6 +21,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Validate release integration contract
+        run: node tests/preauth-release-contract.test.mjs
       - name: Type-check candidate function
         run: deno check supabase/functions/trainee-password-recovery-preauth/index.ts
       - name: Test reset orchestration fail-closed behavior
