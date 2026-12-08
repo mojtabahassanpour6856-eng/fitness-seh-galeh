@@ -4,6 +4,7 @@ import fs from 'node:fs';
 const preauth = fs.readFileSync('supabase/functions/trainee-password-recovery-preauth/index.ts', 'utf8');
 const coach = fs.readFileSync('supabase/functions/trainee-password-recovery/index.ts', 'utf8');
 const migration = fs.readFileSync('supabase/candidate-migrations/20261208120000_trainee_password_recovery_preauth.sql', 'utf8');
+const legacyReconciliation = fs.readFileSync('supabase/candidate-migrations/20261208_manual_legacy_recovery_reconciliation.sql', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
 const bundle = fs.readFileSync('auth-v2/dist/assets/auth-v2.js', 'utf8');
 
@@ -61,6 +62,17 @@ for (const rpc of [
   'mark_trainee_password_reset_reconciliation_required',
   'finish_trainee_password_reset',
 ]) assert.ok(migration.includes('function public.' + rpc), 'candidate migration must define ' + rpc);
+
+assert.ok(legacyReconciliation.includes('lock table public.trainee_password_recovery_requests in share row exclusive mode'),
+  'legacy request cutover must lock the table against concurrent writes');
+assert.ok(legacyReconciliation.includes('pending_count <> 3') && legacyReconciliation.includes('approved_count <> 4'),
+  'legacy request cutover must fail closed if the inspected request counts change');
+assert.ok(legacyReconciliation.includes('live_approved_tokens <> 0') && legacyReconciliation.includes('pending_with_token <> 0'),
+  'legacy request cutover must never expire a live recovery token');
+assert.match(legacyReconciliation.trim(), /rollback;$/i,
+  'legacy request cutover candidate must roll back by default');
+assert.ok(!/\\bcommit\\s*;/i.test(legacyReconciliation),
+  'legacy request cutover candidate must not commit automatically');
 
 assert.ok(migration.includes('legacy open requests lack browser claim credentials'),
   'candidate migration must stop safely when legacy open requests cannot be bound to a browser claim');
