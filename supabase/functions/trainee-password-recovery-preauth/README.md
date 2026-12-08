@@ -31,7 +31,8 @@ The existing production `trainee-password-recovery` Edge Function is the legacy 
 
 ## Runtime RPCs
 
-The candidate endpoints call these five new privileged RPCs:
+The candidate endpoints call these six new privileged RPCs:
+- `create_trainee_password_recovery_request_no_sms`
 - `record_trainee_recovery_failed_attempt_no_sms`
 - `begin_or_resume_trainee_password_reset`
 - `release_trainee_password_reset_lease`
@@ -40,7 +41,7 @@ The candidate endpoints call these five new privileged RPCs:
 
 They also use the existing production `consume_registration_rate_limit` RPC.
 
-Two other RPCs found in the test project's schema (`create_trainee_password_recovery_request_no_sms` and `claim_trainee_recovery_code_no_sms`) are not called by the current endpoint source and are intentionally excluded from this production candidate to avoid adding unused privileged surface area.
+One other RPC found in the test project's schema (`claim_trainee_recovery_code_no_sms`) is not called by the current endpoint source and is intentionally excluded from this production candidate to avoid adding unused privileged surface area. Atomic request creation is called directly by the pre-auth endpoint and is included.
 
 ## Required server-side settings
 
