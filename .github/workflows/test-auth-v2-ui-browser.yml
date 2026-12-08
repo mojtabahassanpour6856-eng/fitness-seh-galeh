@@ -23,8 +23,10 @@ jobs:
       - name: Install Playwright and Chromium
         run: |
           npm init -y
-          npm install --no-audit --no-fund playwright
+          npm install --no-audit --no-fund playwright http-server
           npx playwright install --with-deps chromium
+          npx http-server . -p 4173 -c-1 >/tmp/auth-v2-http.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/index.html >/dev/null && break; sleep 1; done
       - name: Exercise production Auth V2 shell with isolated Supabase stub
         run: |
           cat > auth-v2-ui-check.cjs <<'NODE'
@@ -51,7 +53,7 @@ jobs:
                 }; } };
               `
             }));
-            await page.goto('file://' + path.resolve('index.html'), { waitUntil: 'load' });
+            await page.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'load' });
             await page.waitForSelector('#seh-auth-v2-host #root', { timeout: 15000 });
             await page.waitForFunction(() => {
               const host = document.querySelector('#seh-auth-v2-host');
