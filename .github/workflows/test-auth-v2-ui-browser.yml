@@ -78,11 +78,27 @@ jobs:
               if (!button) throw new Error('Coach entry button missing');
               button.click();
             });
-            await page.waitForFunction(() => {
-              const r = document.querySelector('#seh-auth-v2-host')?.shadowRoot;
-              return r && [...r.querySelectorAll('input')].some(el => el.type === 'email') &&
-                [...r.querySelectorAll('input')].some(el => el.type === 'password');
-            });
+            try {
+              await page.waitForFunction(() => {
+                const r = document.querySelector('#seh-auth-v2-host')?.shadowRoot;
+                return r && [...r.querySelectorAll('input')].some(el => el.type === 'email') &&
+                  [...r.querySelectorAll('input')].some(el => el.type === 'password');
+              }, { timeout: 10000 });
+            } catch (error) {
+              const state = await page.locator('#seh-auth-v2-host').evaluate(host => {
+                const r = host.shadowRoot;
+                return {
+                  text: (r?.textContent || '').replace(/\\s+/g, ' ').slice(0, 2500),
+                  inputs: [...(r?.querySelectorAll('input') || [])].map(el => ({
+                    type: el.type, name: el.name, placeholder: el.placeholder
+                  })),
+                  buttons: [...(r?.querySelectorAll('button') || [])].map(el =>
+                    (el.textContent || '').trim().replace(/\\s+/g, ' ').slice(0, 100)
+                  )
+                };
+              });
+              throw new Error('Coach form did not open after selecting coach card. Rendered state: ' + JSON.stringify(state));
+            }
             const coach = await page.locator('#seh-auth-v2-host').evaluate(host => ({
               email: !!host.shadowRoot.querySelector('input[type="email"]'),
               password: !!host.shadowRoot.querySelector('input[type="password"]'),
