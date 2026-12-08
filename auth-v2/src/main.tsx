@@ -35,10 +35,11 @@ function mountIntoExistingAuthScreen(): boolean {
   (window as AuthHostWindow).__sehAuthRedesignConnected = true;
   if (document.getElementById(HOST_ID)) return true;
 
-  authScreen.querySelectorAll('.auth-card,#authTabs,#coachLoginBox,#traineeLoginBox').forEach(node => node.remove());
+  // Keep the legacy controls intact until the isolated stylesheet is ready.
+  // The host page's first-paint guard prevents the old card from flashing.
   const host = document.createElement('div');
   host.id = HOST_ID;
-  host.style.cssText = 'display:block;width:100%;min-height:100dvh;position:relative;isolation:isolate;';
+  host.style.cssText = 'display:block;width:100%;min-height:100dvh;position:relative;isolation:isolate;visibility:hidden;';
   authScreen.appendChild(host);
   createLegacyCoachBridge(authScreen);
 
@@ -51,13 +52,34 @@ function mountIntoExistingAuthScreen(): boolean {
   mountPoint.id = 'root';
   mountPoint.style.cssText = 'min-height:100dvh;width:100%;';
   shadow.appendChild(mountPoint);
-  createRoot(mountPoint).render(<App />);
-  authScreen.dataset.sehReady = 'true';
-  document.getElementById('seh-auth-first-paint-guard')?.remove();
-  authScreen.style.visibility = 'visible';
+
+  let settled = false;
+  const releaseLegacyFallback = () => {
+    if (settled) return;
+    settled = true;
+    host.remove();
+    document.getElementById(BRIDGE_ID)?.remove();
+    document.getElementById('seh-auth-first-paint-guard')?.remove();
+    authScreen.dataset.sehReady = 'fallback';
+    authScreen.style.visibility = 'visible';
+  };
+  const mountV2 = () => {
+    if (settled) return;
+    settled = true;
+    authScreen.querySelectorAll('.auth-card,#authTabs,#coachLoginBox,#traineeLoginBox').forEach(node => node.remove());
+    createRoot(mountPoint).render(<App />);
+    host.style.visibility = 'visible';
+    authScreen.dataset.sehReady = 'true';
+    document.getElementById('seh-auth-first-paint-guard')?.remove();
+    authScreen.style.visibility = 'visible';
+  };
+  css.addEventListener('load', mountV2, {once:true});
+  css.addEventListener('error', releaseLegacyFallback, {once:true});
+  // Avoid leaving the user with a hidden login screen if a cached stylesheet
+  // or an offline request fails unexpectedly.
+  window.setTimeout(releaseLegacyFallback, 10000);
   return true;
 }
-
 function mountStandalone(): void {
   const mountPoint = document.getElementById('root');
   if (!mountPoint || mountPoint.hasAttribute('data-seh-mounted')) return;
