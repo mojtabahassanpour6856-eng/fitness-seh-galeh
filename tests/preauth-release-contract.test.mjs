@@ -26,6 +26,8 @@ assert.ok(coach.includes('auth.getUser()'), 'coach endpoint must validate the Su
 assert.ok(coach.includes('profile?.role !== "coach"'), 'coach endpoint must enforce coach role');
 assert.ok(coach.includes('linked.coach_user_id !== userId'), 'coach endpoint must enforce trainee ownership');
 assert.ok(!coach.includes('recovery_code'), 'coach endpoint must never return the recovery code');
+assert.ok(!/action === "request"|action === "code"|action === "reset"/.test(coach),
+  'coach endpoint must not retain legacy trainee request/code/reset actions');
 
 const coachUiStart = html.indexOf('function addCoachRecovery()');
 const coachUiEnd = html.indexOf('function isCoach()', coachUiStart);
@@ -60,6 +62,8 @@ for (const rpc of [
   'finish_trainee_password_reset',
 ]) assert.ok(migration.includes('function public.' + rpc), 'candidate migration must define ' + rpc);
 
+assert.ok(migration.includes('legacy open requests lack browser claim credentials'),
+  'candidate migration must stop safely when legacy open requests cannot be bound to a browser claim');
 assert.ok(migration.includes('revoke all on function'), 'candidate migration must explicitly revoke browser/public execution');
 assert.ok(migration.includes('grant execute on function'), 'candidate migration must explicitly grant service_role execution');
 assert.ok(!/create\s+or\s+replace\s+function\s+public\.consume_registration_rate_limit/i.test(migration),
