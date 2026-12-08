@@ -72,6 +72,46 @@ jobs:
             if (!landing.traineeCard || !landing.coachCard || !landing.legacyCardRemoved || !landing.readyFlag || !landing.shadowRoot)
               throw new Error('Auth V2 landing contract failed: ' + JSON.stringify(landing));
 
+            // Verify that the production bridge is present and that the trainee
+            // adapter normalizes Persian mobile digits before calling Supabase.
+            const bridge = await page.evaluate(async () => {
+              if (!window.__sehAuthV2ProductionBridgeInstalled ||
+                  typeof window.sehTraineeSignInWithPassword !== 'function') {
+                return { installed: false };
+              }
+              const auth = window.AUTH_SUPABASE && window.AUTH_SUPABASE.auth;
+              if (!auth || typeof auth.signInWithPassword !== 'function') {
+                return { installed: true, authAvailable: false };
+              }
+              const original = auth.signInWithPassword;
+              let received = null;
+              auth.signInWithPassword = async args => {
+                received = args;
+                return { data: { user: null, session: null }, error: null };
+              };
+              try {
+                await window.sehTraineeSignInWithPassword('۰۹۱۲۱۲۳۴۵۶۷', 'isolated-test-password');
+                let invalidRejected = false;
+                try {
+                  await window.sehTraineeSignInWithPassword('۱۲۳۴۵', 'isolated-test-password');
+                } catch (_) {
+                  invalidRejected = true;
+                }
+                return {
+                  installed: true,
+                  authAvailable: true,
+                  normalizedPhone: received && received.phone,
+                  invalidRejected
+                };
+              } finally {
+                auth.signInWithPassword = original;
+              }
+            });
+            if (!bridge.installed || !bridge.authAvailable ||
+                bridge.normalizedPhone !== '+989121234567' || !bridge.invalidRejected) {
+              throw new Error('Auth V2 production bridge contract failed: ' + JSON.stringify(bridge));
+            }
+
             const root = page.locator('#seh-auth-v2-host').locator('..');
             await page.locator('#seh-auth-v2-host').evaluate(host => {
               const button = [...host.shadowRoot.querySelectorAll('button')].find(el => el.textContent.includes('ورود مربیان'));
