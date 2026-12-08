@@ -5,7 +5,7 @@ import {TraineeLoginScreen} from './components/auth/TraineeLoginScreen';
 import {TraineeRecoveryScreen} from './components/auth/TraineeRecoveryScreen';
 import {TraineeRegisterScreen} from './components/auth/TraineeRegisterScreen';
 import {AuthShell} from './components/ui/AuthShell';
-import {mirrorAuthAdapter} from './services/mirrorAuthAdapter';
+import {productionAuthAdapter} from './services/productionAuthAdapter';
 import type {AuthScreen} from './types/auth';
 
 const VALID_SCREENS:AuthScreen[]=['landing','trainee-login','coach-login','trainee-register','trainee-recovery'];
@@ -39,9 +39,9 @@ export default function App() {
   const cfg=back();
   return <AuthShell showBack={cfg.showBack} onBack={cfg.onBack} backLabel={cfg.backLabel} maxWidthClass={screen==='landing'?'max-w-6xl':'max-w-xl'}>
     {screen==='landing'&&<AuthLandingScreen onSelectTrainee={()=>navigateTo('trainee-login')} onSelectCoach={()=>navigateTo('coach-login')} onSelectRegister={()=>navigateTo('trainee-register')}/>}
-    {screen==='trainee-login'&&<TraineeLoginScreen authService={mirrorAuthAdapter} onNavigateRegister={()=>navigateTo('trainee-register')} onNavigateRecovery={()=>navigateTo('trainee-recovery')} onBackToLanding={()=>navigateTo('landing')}/>}
-    {screen==='coach-login'&&<CoachLoginScreen authService={mirrorAuthAdapter} onBackToLanding={()=>navigateTo('landing')}/>}
-    {screen==='trainee-register'&&<TraineeRegisterScreen authService={mirrorAuthAdapter} onBackToLogin={()=>navigateTo('trainee-login')} onBackToLanding={()=>navigateTo('landing')}/>}
+    {screen==='trainee-login'&&<TraineeLoginScreen authService={productionAuthAdapter} onNavigateRegister={()=>navigateTo('trainee-register')} onNavigateRecovery={()=>navigateTo('trainee-recovery')} onBackToLanding={()=>navigateTo('landing')}/>}
+    {screen==='coach-login'&&<CoachLoginScreen authService={productionAuthAdapter} onBackToLanding={()=>navigateTo('landing')}/>}
+    {screen==='trainee-register'&&<TraineeRegisterScreen authService={productionAuthAdapter} onBackToLogin={()=>navigateTo('trainee-login')} onBackToLanding={()=>navigateTo('landing')}/>}
     {screen==='trainee-recovery'&&<TraineeRecoveryScreen onBackToLogin={()=>navigateTo('trainee-login')}/>}
   </AuthShell>;
 }
