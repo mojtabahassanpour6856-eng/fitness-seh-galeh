@@ -26,7 +26,7 @@ function host(): ProductionWindow {
 }
 function normalizedPhone(value: string): string {
   const local = normalizeIranianMobile(normalizeDigits(value));
-  if (!/^09\\d{9}$/.test(local)) throw new Error('شماره موبایل معتبر نیست؛ مانند 09121234567 وارد کنید.');
+  if (!/^09\d{9}$/.test(local)) throw new Error('شماره موبایل معتبر نیست؛ مانند 09121234567 وارد کنید.');
   return '+98' + local.slice(1);
 }
 function authErrorText(): string {
