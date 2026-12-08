@@ -21,7 +21,7 @@ Deno.serve(async (req: Request) => {
   if (!/^\+989\d{9}$/.test(p)) return json({ error: "شماره موبایل معتبر نیست." }, 400);
   if (passwordless && !/^[a-f0-9]{64}$/i.test(requestSecret)) return json({ error: "شناسهٔ امن درخواست معتبر نیست؛ دوباره درخواست را ثبت کنید." }, 400);
   if (!passwordless && (password.length < 8 || password.length > 128)) return json({ error: "رمز شخصی باید حداقل ۸ کاراکتر باشد." }, 400);
-  if (!Number.isInteger(sessions) || sessions < 1 || sessions > 7 || !days || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) return json({ error: "اطلاعات تمرین را کامل کنید." }, 400);
+  if (!Number.isInteger(sessions) || sessions < 1 || sessions > 7 || !days || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return json({ error: "اطلاعات تمرین را کامل کنید." }, 400);
   if (!Number.isInteger(age) || age < 12 || age > 100 || !Number.isFinite(height) || height < 100 || height > 250 || !Number.isFinite(weight) || weight < 30 || weight > 300) return json({ error: "سن، قد یا وزن معتبر نیست." }, 400);
   if (!goal || goal.length > 120 || !trainingHistory || trainingHistory.length > 120 || injuries.length > 1000 || homeEquipment.length > 500 || traineeNote.length > 500 || !["صبح","ظهر","عصر","شب"].includes(preferredTimeSlot) || trainingType !== "gym") return json({ error: "اطلاعات تکمیلی ثبت‌نام معتبر نیست." }, 400);
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
