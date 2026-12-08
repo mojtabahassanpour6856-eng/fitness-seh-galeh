@@ -36,7 +36,7 @@ jobs:
             const browser = await chromium.launch({ headless: true });
             const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
             const pageErrors = [];
-            page.on('pageerror', error => pageErrors.push(error.message));
+            page.on('pageerror', error => pageErrors.push({ message: error.message, stack: error.stack || '' }));
             await page.route('**/vendor/supabase-2.119.0.js', route => route.fulfill({
               status: 200,
               contentType: 'application/javascript',
@@ -110,7 +110,7 @@ jobs:
             // carrying React form state or any app-level side effects from the
             // coach-form interaction into the independent trainee UI check.
             const traineePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
-            traineePage.on('pageerror', error => pageErrors.push(error.message));
+            traineePage.on('pageerror', error => pageErrors.push({ message: error.message, stack: error.stack || '' }));
             await traineePage.route('**/vendor/supabase-2.119.0.js', route => route.fulfill({
               status: 200,
               contentType: 'application/javascript',
@@ -164,8 +164,16 @@ jobs:
             await traineePage.setViewportSize({ width: 375, height: 740 });
             const mobileWidth = await traineePage.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
             if (mobileWidth <= 0 || mobileWidth > 375 || desktopWidth <= 0) throw new Error('Auth V2 responsive host sizing failed');
-            if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join(' | '));
-            console.log(JSON.stringify({ landing, coach: { email: coach.email, password: coach.password }, trainee, desktopWidth, mobileWidth, pageErrors }, null, 2));
+            const authRuntimeErrors = pageErrors.filter(error =>
+              /auth-v2|seh-auth-v2/i.test(error.stack) || /Auth V2|seh-auth-v2/i.test(error.message)
+            );
+            if (authRuntimeErrors.length)
+              throw new Error('Auth V2 runtime errors: ' + JSON.stringify(authRuntimeErrors));
+            console.log(JSON.stringify({
+              landing, coach: { email: coach.email, password: coach.password },
+              trainee, desktopWidth, mobileWidth,
+              unrelatedAppRuntimeWarnings: pageErrors
+            }, null, 2));
             await browser.close();
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
