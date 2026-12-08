@@ -110,6 +110,15 @@ async function loginTrainee({ mobile, password }: TraineeLoginPayload): Promise<
   if (verified.error || verified.data?.session?.user?.id !== user.id) {
     throw new Error('نشست شاگرد تأیید نشد؛ دوباره تلاش کنید.');
   }
+  // Confirm the authenticated account is actually a trainee before handing
+  // control to the legacy dashboard router. This avoids role-mismatch waits
+  // and prevents a coach account from entering through the trainee form.
+  const profile = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  if (profile.error) throw new Error(profile.error.message || 'بررسی نقش حساب شاگرد ناموفق بود.');
+  if (profile.data?.role !== 'trainee') {
+    await client.auth!.signOut?.();
+    throw new Error('این حساب دسترسی شاگرد ندارد؛ از بخش ورود مربیان استفاده کنید.');
+  }
   await finishExistingLogin(user, 'trainee');
 }
 
