@@ -3,6 +3,7 @@
 --   pending: 3
 --   approved: 4
 --   processing: 0
+-- All 4 approved requests had expired tokens; no pending row had a token.
 -- These legacy requests predate browser-bound claim credentials. They cannot be
 -- transferred safely into the new pre-auth flow. This script expires them only
 -- after the coach/operator has independently confirmed that all seven requests
@@ -22,20 +23,27 @@ declare
   approved_count integer;
   processing_count integer;
   over_limit_count integer;
+  live_approved_tokens integer;
+  pending_with_token integer;
 begin
   select
     count(*) filter (where status = 'pending')::integer,
     count(*) filter (where status = 'approved')::integer,
     count(*) filter (where status = 'processing')::integer,
-    count(*) filter (where token_attempts > 5)::integer
-  into pending_count, approved_count, processing_count, over_limit_count
+    count(*) filter (where token_attempts > 5)::integer,
+    count(*) filter (where status = 'approved' and token_expires_at > pg_catalog.now())::integer,
+    count(*) filter (where status = 'pending' and (token_hash is not null or token_expires_at is not null))::integer
+  into pending_count, approved_count, processing_count, over_limit_count,
+       live_approved_tokens, pending_with_token
   from public.trainee_password_recovery_requests;
 
   if pending_count <> 3 or approved_count <> 4
-     or processing_count <> 0 or over_limit_count <> 0 then
+     or processing_count <> 0 or over_limit_count <> 0
+     or live_approved_tokens <> 0 or pending_with_token <> 0 then
     raise exception
-      'legacy recovery reconciliation aborted: observed pending %, approved %, processing %, attempts_over_5 %; expected 3, 4, 0, 0',
-      pending_count, approved_count, processing_count, over_limit_count;
+      'legacy recovery reconciliation aborted: pending %, approved %, processing %, attempts_over_5 %, live_approved_tokens %, pending_with_token %; expected 3, 4, 0, 0, 0, 0',
+      pending_count, approved_count, processing_count, over_limit_count,
+      live_approved_tokens, pending_with_token;
   end if;
 end;
 $preflight$;
