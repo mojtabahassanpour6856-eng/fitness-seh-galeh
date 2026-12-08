@@ -56,8 +56,12 @@ try {
   const validRequest = await post(preauthFunctionUrl, { action: "request", phone: "+989120000011", ...claimA });
   const unknownClaim = randomClaim();
   const unknownRequest = await post(preauthFunctionUrl, { action: "request", phone: "+989120000099", ...unknownClaim });
+  const publicResponse = (body: any) => ({ success: body.success, status: body.status, message: body.message });
   assert(validRequest.status === 202 && unknownRequest.status === 202 &&
-    JSON.stringify(validRequest.body) === JSON.stringify(unknownRequest.body), "request response leaks account existence or requires JWT");
+    validRequest.body.request_id === claimA.request_id &&
+    unknownRequest.body.request_id === unknownClaim.request_id &&
+    JSON.stringify(publicResponse(validRequest.body)) === JSON.stringify(publicResponse(unknownRequest.body)),
+    "request response leaks account existence or requires JWT");
 
   const noJwtCoachList = await post(coachFunctionUrl, { action: "list" });
   assert(noJwtCoachList.status === 401, "coach endpoint accepted a request without JWT");
