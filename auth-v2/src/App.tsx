@@ -8,7 +8,7 @@ import {AuthShell} from './components/ui/AuthShell';
 import {productionAuthAdapter} from './services/productionAuthAdapter';
 import type {AuthScreen} from './types/auth';
 
-const VALID_SCREENS:AuthScreen[]=['landing','trainee-login','coach-login','trainee-register'];
+const VALID_SCREENS:AuthScreen[]=['landing','trainee-login','coach-login','trainee-register','trainee-recovery'];
 function getScreenFromHash():AuthScreen {
   if(typeof window==='undefined') return 'landing';
   const hash=window.location.hash.replace('#','') as AuthScreen;
