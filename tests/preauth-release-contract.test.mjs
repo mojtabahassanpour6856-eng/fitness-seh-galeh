@@ -17,6 +17,7 @@ for (const secret of [
 assert.ok(preauth.includes('origin !== allowedOrigin'), 'pre-auth endpoint must enforce exact origin');
 assert.ok(preauth.includes('genericRequestResponse'), 'pre-auth request response must be enumeration-resistant');
 assert.ok(preauth.includes('consume_registration_rate_limit'), 'pre-auth endpoint must use the existing rate limiter');
+assert.ok(preauth.includes('create_trainee_password_recovery_request_no_sms'), 'pre-auth endpoint must use atomic request creation');
 assert.ok(preauth.includes('record_trainee_recovery_failed_attempt_no_sms'), 'wrong-code attempts must be recorded atomically');
 assert.ok(preauth.includes('runPasswordResetAttempt'), 'pre-auth reset must use fail-closed orchestration');
 
@@ -51,6 +52,7 @@ for (const field of [
 ]) assert.ok(migration.includes(field), 'candidate migration must include ' + field);
 
 for (const rpc of [
+  'create_trainee_password_recovery_request_no_sms',
   'record_trainee_recovery_failed_attempt_no_sms',
   'begin_or_resume_trainee_password_reset',
   'release_trainee_password_reset_lease',
