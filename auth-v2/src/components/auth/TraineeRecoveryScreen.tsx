@@ -32,10 +32,9 @@ export const TraineeRecoveryScreen: React.FC<Props> = ({onBackToLogin}) => {
     finally{setLoading(false);}
   };
   const fetchCode=async()=>{
-    setError(null);setLoading(true);
-    try{setCode('');setMessage('کد چهاررقمی را از مربی دریافت کنید و در کادر زیر وارد کنید.');setStage('approved');}
-    catch(e){setError(e instanceof Error?e.message:'کد هنوز قابل دریافت نیست.');}
-    finally{setLoading(false);}
+    // Do not treat a trainee click as proof of coach approval.
+    // This transition must wait for a server-verified approval response.
+    setError('تأیید مربی هنوز به سرویس امن متصل نشده است. تا زمان تکمیل این اتصال، امکان دریافت و استفاده از کد بازیابی وجود ندارد.');
   };
   const verify=(e:React.FormEvent)=>{e.preventDefault();setError(null);const v=validateRecoveryCode(code);if(v){setCodeError(v);return;}setCodeError(null);setStage('reset');};
   const reset=async(e:React.FormEvent)=>{
