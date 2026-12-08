@@ -15830,5 +15830,25 @@ window.sehNutritionBuilderBridge={
 })();
 </script>
 <script src="./auth-v2/auth-v2-production-bridge.js"></script>
-<script type="module" src="./auth-v2/dist/assets/auth-v2.js"></script>
+<script type="module">
+/* Mount Auth V2 only after the pinned local Supabase SDK is ready. */
+if (window.__sehSupabaseSdkReady === true &&
+    window.AUTH_SUPABASE &&
+    typeof window.AUTH_SUPABASE.auth?.signInWithPassword === 'function') {
+  import('./auth-v2/dist/assets/auth-v2.js').catch(function (error) {
+    var box = document.getElementById('authError');
+    if (box) {
+      box.style.display = 'block';
+      box.textContent = 'رابط ورود جدید بارگذاری نشد. صفحه را تازه‌سازی کنید؛ اگر مشکل ادامه داشت به مربی اطلاع دهید.';
+    }
+    console.error('Auth V2 module failed to load:', error);
+  });
+} else {
+  var box = document.getElementById('authError');
+  if (box) {
+    box.style.display = 'block';
+    box.textContent = 'کتابخانه اتصال امن بارگذاری نشد؛ ورود تا برقراری اتصال غیرفعال است. صفحه را دوباره بارگذاری کنید.';
+  }
+}
+</script>
 </body></html>
