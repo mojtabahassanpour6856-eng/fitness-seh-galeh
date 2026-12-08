@@ -1,0 +1,181 @@
+import type {
+  AuthServiceAdapter, CoachLoginPayload, TraineeLoginPayload,
+  TraineeRegisterPayload, PrototypeAuthResult, TraineeMembershipRequestRecord,
+} from '../types/auth';
+import { normalizeDigits, normalizeIranianMobile } from '../utils/validation';
+
+type AuthUser = { id: string; phone?: string | null; email?: string | null };
+type InvokeResult = { data: any; error: any };
+type ProductionWindow = Window & {
+  AUTH_SUPABASE?: {
+    auth?: {
+      signInWithPassword(input: { phone?: string; email?: string; password: string }): Promise<InvokeResult>;
+      setSession(input: { access_token: string; refresh_token: string }): Promise<InvokeResult>;
+      getSession(): Promise<InvokeResult>;
+    };
+    from(table: string): any;
+    functions?: { invoke(name: string, options: { body: Record<string, unknown> }): Promise<InvokeResult> };
+  };
+  finishLogin?: (user: AuthUser) => Promise<unknown> | unknown;
+};
+
+function host(): ProductionWindow {
+  if (typeof window === 'undefined') throw new Error('محیط ورود برنامه اصلی در دسترس نیست.');
+  return window as ProductionWindow;
+}
+function normalizedPhone(value: string): string {
+  const local = normalizeIranianMobile(normalizeDigits(value));
+  if (!/^09\\d{9}$/.test(local)) throw new Error('شماره موبایل معتبر نیست؛ مانند 09121234567 وارد کنید.');
+  return '+98' + local.slice(1);
+}
+function authErrorText(): string {
+  const node = document.getElementById('authError');
+  return node && node.textContent?.trim() ? node.textContent.trim() : '';
+}
+async function waitForDashboard(role: 'coach' | 'trainee'): Promise<void> {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    const screen = document.getElementById('authScreen');
+    const bar = document.getElementById('authUserBar');
+    const text = document.getElementById('authUserText')?.textContent || '';
+    const visible = !!screen && getComputedStyle(screen).display === 'none' &&
+      !document.body.classList.contains('locked') && !!bar &&
+      getComputedStyle(bar).display !== 'none';
+    if (visible && (role === 'trainee' ? text.includes('شاگرد') : text.includes('مربی'))) return;
+    const message = authErrorText();
+    if (message) throw new Error(message);
+    await new Promise(resolve => window.setTimeout(resolve, 150));
+  }
+  const message = authErrorText();
+  throw new Error(message || 'ورود تأیید شد اما انتقال به پنل کامل نشد؛ صفحه را تازه‌سازی کنید.');
+}
+async function waitForHost(): Promise<NonNullable<ProductionWindow['AUTH_SUPABASE']>> {
+  const w = host();
+  const deadline = Date.now() + 12000;
+  while (Date.now() < deadline) {
+    if (w.AUTH_SUPABASE?.auth && typeof w.finishLogin === 'function') return w.AUTH_SUPABASE;
+    await new Promise(resolve => window.setTimeout(resolve, 150));
+  }
+  throw new Error('اتصال ورود اصلی آماده نشد؛ صفحه را تازه‌سازی کنید.');
+}
+async function finishExistingLogin(user: AuthUser, role: 'coach' | 'trainee'): Promise<void> {
+  const w = host();
+  if (typeof w.finishLogin !== 'function') throw new Error('سامانه تکمیل ورود اصلی در دسترس نیست.');
+  await w.finishLogin(user);
+  await waitForDashboard(role);
+}
+function parseInvokeError(error: any, data: any): string {
+  if (data?.error) return String(data.error);
+  const context = error?.context;
+  return error?.message || context?.message || 'ارتباط با سرویس ثبت‌نام ناموفق بود.';
+}
+
+async function loginTrainee({ mobile, password }: TraineeLoginPayload): Promise<void> {
+  const client = await waitForHost();
+  const phone = normalizedPhone(mobile);
+  if (!password) throw new Error('رمز عبور را وارد کنید.');
+  const result = await client.auth!.signInWithPassword({ phone, password });
+  if (result.error) {
+    const msg = String(result.error.message || '');
+    if (/invalid login credentials|invalid credentials/i.test(msg)) {
+      throw new Error('شماره موبایل یا رمز عبور اشتباه است؛ اگر درخواست عضویت هنوز تأیید نشده، ابتدا منتظر تأیید مربی بمانید.');
+    }
+    throw new Error(msg || 'ورود شاگرد ناموفق بود.');
+  }
+  const user = result.data?.user as AuthUser | undefined;
+  const session = result.data?.session;
+  if (!user?.id || !user.phone || !session?.access_token || !session?.refresh_token) {
+    throw new Error('ورود انجام شد اما اطلاعات نشست امن شاگرد کامل دریافت نشد.');
+  }
+  const saved = await client.auth!.setSession({
+    access_token: session.access_token, refresh_token: session.refresh_token,
+  });
+  if (saved.error) throw new Error(saved.error.message || 'ذخیره نشست شاگرد ناموفق بود.');
+  const verified = await client.auth!.getSession();
+  if (verified.error || verified.data?.session?.user?.id !== user.id) {
+    throw new Error('نشست شاگرد تأیید نشد؛ دوباره تلاش کنید.');
+  }
+  await finishExistingLogin(user, 'trainee');
+}
+
+async function loginCoach({ email, password }: CoachLoginPayload): Promise<void> {
+  const client = await waitForHost();
+  const normalizedEmail = normalizeDigits(email).trim().toLowerCase();
+  if (!normalizedEmail || !password) throw new Error('ایمیل و رمز عبور را وارد کنید.');
+  const result = await client.auth!.signInWithPassword({ email: normalizedEmail, password });
+  if (result.error) throw new Error(result.error.message || 'ورود مربی ناموفق بود.');
+  const user = result.data?.user as AuthUser | undefined;
+  if (!user?.id) throw new Error('اطلاعات حساب مربی دریافت نشد.');
+  const profile = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  if (profile.error) throw new Error(profile.error.message || 'بررسی نقش حساب مربی ناموفق بود.');
+  if (profile.data?.role !== 'coach') {
+    await client.auth!.signOut?.();
+    throw new Error('این حساب دسترسی مربی ندارد؛ از بخش ورود شاگرد استفاده کنید.');
+  }
+  await finishExistingLogin(user, 'coach');
+}
+
+async function registerTrainee(payload: TraineeRegisterPayload): Promise<PrototypeAuthResult> {
+  const client = await waitForHost();
+  if (!client.functions?.invoke) throw new Error('سرویس ثبت درخواست عضویت در دسترس نیست.');
+  const phone = normalizedPhone(payload.mobile);
+  const trainingTime = normalizeDigits(payload.trainingTime || '').trim();
+  const response = await client.functions.invoke('trainee-registration-request', {
+    body: {
+      full_name: payload.fullName.trim(),
+      phone,
+      password: payload.password,
+      weekly_sessions: payload.preferredDays.length,
+      training_days: payload.preferredDays.join('، '),
+      training_time: trainingTime,
+      preferred_time_slot: payload.preferredTimeSlot,
+      age: Number(normalizeDigits(payload.age)),
+      height: Number(normalizeDigits(payload.heightCm)),
+      current_weight: Number(normalizeDigits(payload.weightKg)),
+      goal: payload.trainingGoal,
+      training_history: payload.trainingExperience,
+      notes: payload.notes?.trim() || null,
+      training_type: 'gym',
+      injuries: payload.injuries?.trim() || null,
+      home_equipment: payload.homeEquipment?.trim() || null,
+    },
+  });
+  if (response.error) throw new Error(parseInvokeError(response.error, response.data));
+  const data = response.data;
+  if (!data?.success || !data?.request_id) throw new Error(data?.error || 'پاسخ معتبر از سرویس ثبت‌نام دریافت نشد.');
+  const record: TraineeMembershipRequestRecord = {
+    requestId: String(data.request_id),
+    submittedAt: new Date().toISOString(),
+    status: 'pending_coach_review',
+    fullName: payload.fullName.trim(),
+    mobile: phone,
+    age: Number(normalizeDigits(payload.age)),
+    heightCm: Number(normalizeDigits(payload.heightCm)),
+    weightKg: Number(normalizeDigits(payload.weightKg)),
+    trainingGoal: payload.trainingGoal as TraineeMembershipRequestRecord['trainingGoal'],
+    trainingExperience: payload.trainingExperience as TraineeMembershipRequestRecord['trainingExperience'],
+    preferredDays: payload.preferredDays,
+    preferredTimeSlot: payload.preferredTimeSlot as TraineeMembershipRequestRecord['preferredTimeSlot'],
+    customTimeRange: trainingTime,
+    notes: payload.notes,
+  };
+  return {
+    success: true,
+    isPrototype: false,
+    title: 'درخواست عضویت ثبت شد',
+    message: data.message || 'درخواست شما برای بررسی مربی ارسال شد.',
+    membershipRequest: record,
+  };
+}
+
+export const productionAuthAdapter: AuthServiceAdapter = {
+  loginTrainee,
+  loginCoach,
+  registerTrainee,
+  async requestTraineeRecovery() {
+    throw new Error('سرویس بازیابی امن هنوز در این شاخه به‌صورت نهایی متصل نشده است.');
+  },
+  async completeTraineeRecovery() {
+    throw new Error('سرویس بازیابی امن هنوز در این شاخه به‌صورت نهایی متصل نشده است.');
+  },
+};
