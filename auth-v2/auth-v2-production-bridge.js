@@ -60,6 +60,25 @@
     };
   }
 
+  // The Auth V2 adapter clicks the hidden legacy bridge button. That button is
+  // created by the bundle without an inline handler, so delegate its click to the
+  // original production loginApp function here.
+  document.addEventListener('click', function (event) {
+    const button = event.target && event.target.closest
+      ? event.target.closest('#coachLoginBox button')
+      : null;
+    if (!button) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+    Promise.resolve(window.loginApp && window.loginApp()).catch(function (error) {
+      const diagnostics = window.__sehCoachLoginDiagnostics ||
+        (window.__sehCoachLoginDiagnostics = {});
+      diagnostics.stage = 'error';
+      diagnostics.lastError = error && error.message ? error.message : String(error);
+    });
+  }, true);
+
   // Auth V2 waits for this event. The app's original coach login handler remains
   // responsible for email/password authentication and the coach profile pipeline.
   const originalCoachLogin = window.loginApp;
