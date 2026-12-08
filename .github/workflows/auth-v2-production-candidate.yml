@@ -5,6 +5,7 @@ on:
       - integration/auth-v2-production-candidate-20261208
     paths:
       - 'auth-v2/src/**'
+      - 'index.html'
       - 'auth-v2/index.html'
       - 'auth-v2/package.json'
       - 'auth-v2/package-lock.json'
@@ -43,6 +44,14 @@ jobs:
           test -n "$JS" && test -n "$CSS"
           cp "$JS" dist/assets/auth-v2.js
           echo "Generated stable entry and stylesheet."
+      - name: Verify candidate app shell wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq 'seh-auth-first-paint-guard' ../index.html
+          grep -Fq './auth-v2/dist/assets/auth-v2.js' ../index.html
+          grep -Fq 'seh-auth-v2-host' dist/assets/auth-v2.js
+          echo "Candidate app shell points to the built Auth V2 entry."
       - name: Verify relocatable embedded bundle
         shell: bash
         run: |
