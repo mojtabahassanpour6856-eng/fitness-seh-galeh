@@ -1,0 +1,32 @@
+name: Auth V2 production candidate checks
+on:
+  push:
+    branches:
+      - integration/auth-v2-production-candidate-20261208
+    paths:
+      - 'auth-v2/**'
+      - '.github/workflows/auth-v2-production-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: auth-v2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: auth-v2/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps
+      - name: TypeScript check
+        run: npm run lint
+      - name: Vite production build
+        run: npm run build
