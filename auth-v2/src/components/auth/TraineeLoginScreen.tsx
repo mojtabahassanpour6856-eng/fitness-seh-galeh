@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {AlertCircle, KeyRound, Lock, Smartphone, UserPlus} from 'lucide-react';
+import {AlertCircle, Lock, Smartphone, UserPlus} from 'lucide-react';
 import type {AuthServiceAdapter, PrototypeAuthResult} from '../../types/auth';
 import {validateIranianMobile, validatePassword} from '../../utils/validation';
 import {ActionButton} from '../ui/ActionButton';
@@ -9,14 +9,12 @@ import {PrototypeNotice} from '../ui/PrototypeNotice';
 interface TraineeLoginScreenProps {
   authService: AuthServiceAdapter;
   onNavigateRegister: () => void;
-  onNavigateRecovery: () => void;
   onBackToLanding: () => void;
 }
 
 export const TraineeLoginScreen: React.FC<TraineeLoginScreenProps> = ({
   authService,
   onNavigateRegister,
-  onNavigateRecovery,
   onBackToLanding,
 }) => {
   const [mobile, setMobile] = useState('');
@@ -149,18 +147,6 @@ export const TraineeLoginScreen: React.FC<TraineeLoginScreenProps> = ({
             disabled={isLoading}
             icon={<Lock className="w-4 h-4" />}
           />
-
-          <div className="flex items-center justify-end -my-1">
-            <button
-              type="button"
-              onClick={onNavigateRecovery}
-              disabled={isLoading}
-              className="inline-flex items-center gap-1.5 min-h-[40px] px-2 text-xs sm:text-sm font-medium text-[#D4AF37] hover:text-[#E2C15A] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded-lg"
-            >
-              <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>فراموشی رمز عبور</span>
-            </button>
-          </div>
 
           <ActionButton type="submit" variant="primary" loading={isLoading}>
             ورود
