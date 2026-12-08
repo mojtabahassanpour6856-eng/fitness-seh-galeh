@@ -80,5 +80,5 @@ jobs:
             echo "No bundle changes."
           else
             git -C .. commit -m "Build embedded Auth V2 bundle for production candidate"
-            git -C .. push origin HEAD:integration/auth-v2-production-candidate-20261208
+            git -C .. push origin "HEAD:${GITHUB_REF_NAME}"
           fi
