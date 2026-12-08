@@ -12,6 +12,7 @@ type ProductionWindow = Window & {
       signInWithPassword(input: { phone?: string; email?: string; password: string }): Promise<InvokeResult>;
       setSession(input: { access_token: string; refresh_token: string }): Promise<InvokeResult>;
       getSession(): Promise<InvokeResult>;
+      signOut?(): Promise<InvokeResult>;
     };
     from(table: string): any;
     functions?: { invoke(name: string, options: { body: Record<string, unknown> }): Promise<InvokeResult> };
