@@ -27,6 +27,12 @@ async function testEngine(name, browserType, base) {
     // are blocked, so no authentication or trainee data access can occur.
     const good = await browser.newPage();
     const sdkResponses = [];
+    const startupDiagnostics = { pageErrors: [], consoleErrors: [], failedRequests: [] };
+    good.on("pageerror", error => startupDiagnostics.pageErrors.push(error.message));
+    good.on("console", message => { if (message.type() === "error") startupDiagnostics.consoleErrors.push(message.text()); });
+    good.on("requestfailed", request => startupDiagnostics.failedRequests.push({
+      url: request.url(), error: request.failure()?.errorText || "unknown"
+    }));
     good.on("response", response => {
       if (response.url().includes("/vendor/supabase-2.119.0.js")) sdkResponses.push(response.status());
     });
@@ -50,12 +56,26 @@ async function testEngine(name, browserType, base) {
     assert.equal(beforeSdk.clientCreated, false, name + ": app must not initialize before SDK response");
     assert.equal(beforeSdk.ready, false, name + ": SDK must remain unready while response is held");
     releaseSdk();
-    await good.waitForFunction(() =>
-      window.__sehSupabaseSdkReady === true &&
-      window.AUTH_SUPABASE &&
-      typeof window.AUTH_SUPABASE.auth?.getSession === "function",
-      { timeout: 15000 }
-    );
+    try {
+      await good.waitForFunction(() =>
+        window.__sehSupabaseSdkReady === true &&
+        window.AUTH_SUPABASE &&
+        typeof window.AUTH_SUPABASE.auth?.getSession === "function",
+        { timeout: 15000 }
+      );
+    } catch (error) {
+      const state = await good.evaluate(() => ({
+        ready: window.__sehSupabaseSdkReady,
+        failed: window.__sehSupabaseSdkLoadFailed,
+        hasGlobal: !!window.supabase,
+        createClient: typeof window.supabase?.createClient,
+        hasClient: !!window.AUTH_SUPABASE,
+        sdkScript: document.getElementById("seh-supabase-sdk")?.outerHTML,
+        url: location.href
+      })).catch(e => ({ evaluateError: e.message }));
+      throw new Error(name + ": SDK startup did not reach ready state. " +
+        JSON.stringify({ state, sdkResponses, startupDiagnostics, timeout: error.message }));
+    }
     assert.deepEqual(sdkResponses, [200], name + ": local SDK must load exactly once.");
     const success = await good.evaluate(() => ({
       ready: window.__sehSupabaseSdkReady,
