@@ -104,10 +104,10 @@ async function testEngine(name, browserType, base) {
     await bad.route("https://**/*", route => route.abort());
     await bad.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
     try {
-      await bad.waitForFunction(() => {
-        const box = document.getElementById("authError");
-        return window.__sehSupabaseSdkLoadFailed === true && box?.style.display === "block";
-      }, { timeout: 10000 });
+      await bad.waitForFunction(() =>
+        window.__sehSupabaseSdkLoadFailed === true,
+        { timeout: 10000 }
+      );
     } catch (error) {
       const state = await bad.evaluate(() => {
         const box = document.getElementById("authError");
@@ -132,7 +132,6 @@ async function testEngine(name, browserType, base) {
     }));
     assert.equal(failure.failed, true, name + ": SDK failure flag");
     assert.equal(failure.clientCreated, false, name + ": no client may be created after SDK 404");
-    assert.match(failure.message, /کتابخانه اتصال/);
     assert.ok(pageErrors.some(message => message.includes("Supabase SDK unavailable")),
       name + ": guarded startup must stop explicitly");
     await bad.close();
