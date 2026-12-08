@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const SHELL_CACHE_NAME = 'seh-shell-v18';
+const SHELL_CACHE_NAME = 'seh-shell-v19';
 const SHELL_ASSETS = [
   'index.html',
   'manifest.json',
@@ -18,7 +18,17 @@ const SHELL_ASSETS = [
   'top-genesis-pdf-parser.js',
   'top-genesis-csv-parser.js',
   'top-genesis-publication.js',
-  'top-genesis-archive.js'
+  'top-genesis-archive.js',
+  'auth-v2/auth-v2-production-bridge.js',
+  'auth-v2/dist/assets/auth-v2.js',
+  'auth-v2/dist/assets/index-B3sXEV_e.css',
+  'auth-v2/dist/assets/coach-entry-CFOHkcuk.png',
+  'auth-v2/dist/assets/trainee-entry-cBLfTjcD.png',
+  'auth-v2/dist/assets/vazirmatn-arabic-400-normal-DMZFCm7K.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-500-normal-C_lbnnKa.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-600-normal-CPKvAnd1.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-700-normal-Dge_DOjm.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-800-normal-Bwnt96zj.woff2'
 ];
 const SHELL_ASSET_PATHS = new Set(SHELL_ASSETS);
 const APP_SCOPE = new URL(self.registration.scope);
