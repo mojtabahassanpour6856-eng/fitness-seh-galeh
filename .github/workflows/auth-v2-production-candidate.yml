@@ -7,6 +7,7 @@ on:
     paths:
       - 'auth-v2/src/**'
       - 'index.html'
+      - 'sw.js'
       - 'auth-v2/index.html'
       - 'auth-v2/package.json'
       - 'auth-v2/package-lock.json'
@@ -68,6 +69,13 @@ jobs:
             echo "Unexpected root-relative asset URL found in bundle."
             exit 1
           fi
+          while IFS= read -r asset; do
+            if ! grep -Fq "'auth-v2/dist/assets/$asset'" ../sw.js; then
+              echo "Service worker cache is missing Auth V2 asset: $asset"
+              exit 1
+            fi
+          done < <(find dist/assets -maxdepth 1 -type f -printf '%f\\n')
+          echo "Service worker precache includes every built Auth V2 asset."
           echo "Relocatable Auth V2 bundle verified."
       - name: Commit embedded bundle to isolated candidate branch
         shell: bash
