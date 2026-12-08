@@ -107,7 +107,7 @@ The local Supabase E2E workflow completed successfully on PR head `a4f06c649da9e
 
 1. All new GitHub Actions checks must finish green on the latest PR head.
 2. Run the local E2E workflow successfully and retain its logs.
-3. Reconcile the repository migration history with production before moving the candidate into `supabase/migrations/`.
+3. **Reconcile the repository migration history with production before moving the candidate into `supabase/migrations/`.** A fresh read-only comparison found 12 migration files in the repository's `supabase/migrations/` directory versus 73 recorded production migration versions, with zero exact version matches. A normal `supabase db push` from this repository state is therefore unsafe: it may treat the repository migrations as unapplied and attempt unrelated/duplicate DDL. Do not run `db push`, `migration repair`, or apply any migration to Production as part of this work. Prepare and review a deliberate baseline/forward-migration strategy first.
 4. Validate the migration against a separate staging project with disposable accounts; do not use real student accounts.
 5. Confirm the production origin and configure secrets by name only.
 6. Deploy coach endpoint first with JWT verification on, then deploy pre-auth endpoint with JWT verification off and feature flag still false.
