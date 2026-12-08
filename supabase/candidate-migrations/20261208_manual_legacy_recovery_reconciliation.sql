@@ -58,6 +58,7 @@ begin
 end;
 $close_legacy$;
 
--- Review the affected-row count before committing in the SQL client.
--- Keep this transaction open until the operator confirms the expected seven rows.
--- COMMIT is intentionally not issued by this script.
+-- Safe default: this candidate always rolls back when run as-is.
+-- After a fresh count check and explicit owner approval, an operator may replace
+-- this final ROLLBACK with COMMIT in a separately reviewed execution copy.
+rollback;
