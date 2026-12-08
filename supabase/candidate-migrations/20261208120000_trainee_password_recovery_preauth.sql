@@ -35,6 +35,22 @@ alter table public.trainee_password_recovery_requests
   add column if not exists request_ip_hash text,
   add column if not exists request_phone_hash text;
 
+-- Existing legacy open requests have no browser-held claim capability.
+-- Do not silently migrate/approve them into the new flow: require explicit manual
+-- reconciliation before this candidate can be applied to any environment.
+do $legacy_claim_preflight$
+begin
+  if exists (
+    select 1
+      from public.trainee_password_recovery_requests
+     where status in ('pending', 'approved')
+       and (claim_token_hash is null or claim_expires_at is null)
+  ) then
+    raise exception 'recovery migration blocked: legacy open requests lack browser claim credentials and require manual reconciliation';
+  end if;
+end;
+$legacy_claim_preflight$;
+
 alter table public.trainee_password_recovery_requests
   drop constraint if exists trainee_password_recovery_requests_token_attempts_check,
   add constraint trainee_password_recovery_requests_token_attempts_check
