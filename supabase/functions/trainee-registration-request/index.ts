@@ -57,6 +57,7 @@ Deno.serve(async (req: Request) => {
    weekly_sessions: sessions, training_days: days, training_time: time
   }).eq("id", trainee.id);
   if (profileUpdateError) {
+   await admin.from("trainee_registration_requests").delete().eq("id", request.id);
    await admin.from("trainees").delete().eq("id", trainee.id);
    await admin.auth.admin.deleteUser(uid); uid = null;
    console.error("registration profile update:", profileUpdateError.message);
@@ -66,6 +67,7 @@ Deno.serve(async (req: Request) => {
    const noteText = [preferredTimeSlot ? "بازه زمانی ترجیحی: " + preferredTimeSlot : "", traineeNote].filter(Boolean).join("\n");
    const { error: noteError } = await admin.from("trainee_notes").insert({ trainee_id: trainee.id, note: noteText });
    if (noteError) {
+    await admin.from("trainee_registration_requests").delete().eq("id", request.id);
     await admin.from("trainees").delete().eq("id", trainee.id);
     await admin.auth.admin.deleteUser(uid); uid = null;
     console.error("registration note insert:", noteError.message);
