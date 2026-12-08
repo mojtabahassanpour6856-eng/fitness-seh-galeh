@@ -106,24 +106,52 @@ jobs:
             }));
             if (!coach.email || !coach.password) throw new Error('Coach form fields missing');
 
-            // Reset the isolated page to the known landing state rather than
-            // assuming every form variant exposes the same back-button label.
-            await page.reload({ waitUntil: 'load' });
-            await page.waitForFunction(() => {
-              const host = document.querySelector('#seh-auth-v2-host');
-              return host && host.shadowRoot &&
-                [...host.shadowRoot.querySelectorAll('button')].some(el => el.textContent.includes('ورود شاگردان'));
-            }, { timeout: 15000 });
-            await page.locator('#seh-auth-v2-host').evaluate(host => {
+            // Use a fresh browser page for the trainee path. This avoids
+            // carrying React form state or any app-level side effects from the
+            // coach-form interaction into the independent trainee UI check.
+            const traineePage = await browser.newPage({ viewport: { width: 390, height: 844 } });
+            traineePage.on('pageerror', error => pageErrors.push(error.message));
+            await traineePage.route('**/vendor/supabase-2.119.0.js', route => route.fulfill({
+              status: 200,
+              contentType: 'application/javascript',
+              body: `
+                window.supabase = { createClient: function () { return {
+                  auth: {
+                    getSession: async function () { return { data: { session: null }, error: null }; },
+                    onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },
+                    signInWithPassword: async function () { return { data: { user: null, session: null }, error: { message: 'isolated test stub' } }; },
+                    setSession: async function () { return { data: { session: null }, error: null }; },
+                    signOut: async function () { return { error: null }; }
+                  },
+                  from: function () { return { select: function () { return this; }, eq: function () { return this; }, limit: async function () { return { data: [], error: null }; } }; }
+                }; } };
+              `
+            }));
+            await traineePage.goto('http://127.0.0.1:4173/index.html', { waitUntil: 'load' });
+            try {
+              await traineePage.waitForFunction(() => {
+                const host = document.querySelector('#seh-auth-v2-host');
+                return host && host.shadowRoot &&
+                  [...host.shadowRoot.querySelectorAll('button')].some(el => el.textContent.includes('ورود شاگردان'));
+              }, { timeout: 20000 });
+            } catch (error) {
+              const state = await traineePage.evaluate(() => ({
+                authScreen: document.querySelector('#authScreen')?.outerHTML?.slice(0, 1800),
+                host: document.querySelector('#seh-auth-v2-host')?.outerHTML?.slice(0, 1800),
+                pageText: document.body.innerText.slice(0, 1200)
+              }));
+              throw new Error('Trainee landing did not mount in a fresh page: ' + JSON.stringify(state));
+            }
+            await traineePage.locator('#seh-auth-v2-host').evaluate(host => {
               const trainee = [...host.shadowRoot.querySelectorAll('button')].find(el => el.textContent.includes('ورود شاگردان'));
               if (!trainee) throw new Error('Trainee entry button missing on landing');
               trainee.click();
             });
-            await page.waitForFunction(() => {
+            await traineePage.waitForFunction(() => {
               const r = document.querySelector('#seh-auth-v2-host')?.shadowRoot;
               return r && [...r.querySelectorAll('input')].some(el => /tel/.test(el.type) || /موبایل/.test(el.placeholder + ' ' + el.getAttribute('aria-label')));
             }, { timeout: 10000 });
-            const trainee = await page.locator('#seh-auth-v2-host').evaluate(host => ({
+            const trainee = await traineePage.locator('#seh-auth-v2-host').evaluate(host => ({
               phone: [...host.shadowRoot.querySelectorAll('input')].some(el => el.type === 'tel' || /موبایل/.test(el.placeholder + ' ' + el.getAttribute('aria-label'))),
               password: [...host.shadowRoot.querySelectorAll('input')].some(el => el.type === 'password'),
               recoveryLink: host.shadowRoot.textContent.includes('فراموش')
@@ -131,10 +159,10 @@ jobs:
             if (!trainee.phone || !trainee.password || !trainee.recoveryLink)
               throw new Error('Trainee login contract failed: ' + JSON.stringify(trainee));
 
-            await page.setViewportSize({ width: 1440, height: 1000 });
-            const desktopWidth = await page.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
-            await page.setViewportSize({ width: 375, height: 740 });
-            const mobileWidth = await page.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
+            await traineePage.setViewportSize({ width: 1440, height: 1000 });
+            const desktopWidth = await traineePage.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
+            await traineePage.setViewportSize({ width: 375, height: 740 });
+            const mobileWidth = await traineePage.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
             if (mobileWidth <= 0 || mobileWidth > 375 || desktopWidth <= 0) throw new Error('Auth V2 responsive host sizing failed');
             if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join(' | '));
             console.log(JSON.stringify({ landing, coach: { email: coach.email, password: coach.password }, trainee, desktopWidth, mobileWidth, pageErrors }, null, 2));
