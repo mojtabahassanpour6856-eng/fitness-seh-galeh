@@ -29,6 +29,14 @@ function normalizedPhone(value: string): string {
   if (!/^09\d{9}$/.test(local)) throw new Error('شماره موبایل معتبر نیست؛ مانند 09121234567 وارد کنید.');
   return '+98' + local.slice(1);
 }
+
+// New trainee accounts are stored under a deterministic, non-routable email alias.
+// Keep phone-based sign-in as a fallback for older accounts created directly with Phone Auth.
+async function authAliasForPhone(phone: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(phone));
+  const hash = Array.from(new Uint8Array(digest)).map(value => value.toString(16).padStart(2, '0')).join('');
+  return `trainee.${hash}@login.fitness-seh-galeh.invalid`;
+}
 function authErrorText(): string {
   const node = document.getElementById('authError');
   return node && node.textContent?.trim() ? node.textContent.trim() : '';
@@ -75,7 +83,11 @@ async function loginTrainee({ mobile, password }: TraineeLoginPayload): Promise<
   const client = await waitForHost();
   const phone = normalizedPhone(mobile);
   if (!password) throw new Error('رمز عبور را وارد کنید.');
-  const result = await client.auth!.signInWithPassword({ phone, password });
+  let result = await client.auth!.signInWithPassword({ email: await authAliasForPhone(phone), password });
+  if (result.error && /invalid login credentials|invalid credentials/i.test(String(result.error.message || ''))) {
+    // Compatibility path for legacy accounts that were created with Supabase Phone Auth.
+    result = await client.auth!.signInWithPassword({ phone, password });
+  }
   if (result.error) {
     const msg = String(result.error.message || '');
     if (/invalid login credentials|invalid credentials/i.test(msg)) {
@@ -85,7 +97,9 @@ async function loginTrainee({ mobile, password }: TraineeLoginPayload): Promise<
   }
   const user = result.data?.user as AuthUser | undefined;
   const session = result.data?.session;
-  if (!user?.id || !user.phone || !session?.access_token || !session?.refresh_token) {
+  // Alias-email trainee accounts intentionally have no Auth phone field.
+  // finishLogin resolves their trainee record through the authenticated user id.
+  if (!user?.id || !session?.access_token || !session?.refresh_token) {
     throw new Error('ورود انجام شد اما اطلاعات نشست امن شاگرد کامل دریافت نشد.');
   }
   const saved = await client.auth!.setSession({
