@@ -21,7 +21,9 @@ Deno.serve(async (req: Request) => {
   if (!/^\+989\d{9}$/.test(p)) return json({ error: "شماره موبایل معتبر نیست." }, 400);
   if (passwordless && !/^[a-f0-9]{64}$/i.test(requestSecret)) return json({ error: "شناسهٔ امن درخواست معتبر نیست؛ دوباره درخواست را ثبت کنید." }, 400);
   if (!passwordless && (password.length < 8 || password.length > 128)) return json({ error: "رمز شخصی باید حداقل ۸ کاراکتر باشد." }, 400);
-  if (!Number.isInteger(sessions) || sessions < 1 || sessions > 7 || !days || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return json({ error: "اطلاعات تمرین را کامل کنید." }, 400);
+  if (!Number.isInteger(sessions) || sessions < 1 || sessions > 7 || !days || !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(time)) return json({ error: "اطلاعات تمرین را کامل کنید." }, 400);
+  if (!Number.isInteger(age) || age < 12 || age > 100 || !Number.isFinite(height) || height < 100 || height > 250 || !Number.isFinite(weight) || weight < 30 || weight > 300) return json({ error: "سن، قد یا وزن معتبر نیست." }, 400);
+  if (!goal || goal.length > 120 || !trainingHistory || trainingHistory.length > 120 || injuries.length > 1000 || homeEquipment.length > 500 || traineeNote.length > 500 || !["صبح","ظهر","عصر","شب"].includes(preferredTimeSlot) || trainingType !== "gym") return json({ error: "اطلاعات تکمیلی ثبت‌نام معتبر نیست." }, 400);
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !key) return json({ error: "تنظیمات سرور کامل نیست." }, 500);
   admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
@@ -41,22 +43,34 @@ Deno.serve(async (req: Request) => {
   uid = created.user.id;
   const { data: trainee, error: traineeError } = await admin.from("trainees").select("id").eq("auth_user_id", uid).maybeSingle();
   if (traineeError || !trainee) { await admin.auth.admin.deleteUser(uid); uid = null; return json({ error: "ساخت پرونده شاگرد انجام نشد." }, 500); }
-  const { error: profileUpdateError } = await admin.from("trainees").update({
-   age, height, current_weight: weight, goal, training_level: trainingHistory,
-   training_history: trainingHistory, injuries, home_equipment: homeEquipment,
-   training_type: trainingType, weekly_sessions: sessions, training_days: days, training_time: time
-  }).eq("id", trainee.id);
-  if (profileUpdateError) { await admin.auth.admin.deleteUser(uid); uid = null; return json({ error: "ذخیره مشخصات اولیه شاگرد انجام نشد." }, 500); }
-  if (traineeNote || preferredTimeSlot) {
-   const noteText = [preferredTimeSlot ? "بازه زمانی ترجیحی: " + preferredTimeSlot : "", traineeNote].filter(Boolean).join("\\n");
-   const { error: noteError } = await admin.from("trainee_notes").insert({ trainee_id: trainee.id, note: noteText });
-   if (noteError) { await admin.auth.admin.deleteUser(uid); uid = null; return json({ error: "ذخیره توضیحات ثبت‌نام انجام نشد." }, 500); }
-  }
   const insert = { full_name: name, phone: p, phone_normalized: p, status: "pending", weekly_sessions: sessions, training_days: days, training_time: time, height, current_weight: weight, goal, training_history: trainingHistory, injuries, home_equipment: homeEquipment, training_type: trainingType, trainee_id: trainee.id, ...(passwordless ? { request_secret_hash: await hashSecret(requestSecret) } : {}) };
   const { data: request, error: requestError } = await admin.from("trainee_registration_requests").insert(insert).select("id").single();
   if (requestError || !request) {
    await admin.from("trainees").delete().eq("id", trainee.id); await admin.auth.admin.deleteUser(uid); uid = null; console.error("registration request insert:", requestError?.message);
    return json({ error: requestError?.code === "23505" ? "این شماره قبلاً درخواست داده است." : "ثبت درخواست انجام نشد." }, 409);
+  }
+  const { error: profileUpdateError } = await admin.from("trainees").update({
+   age, height, current_weight: weight, goal, training_history: trainingHistory,
+   injuries, home_equipment: homeEquipment, training_type: trainingType,
+   weekly_sessions: sessions, training_days: days, training_time: time
+  }).eq("id", trainee.id);
+  if (profileUpdateError) {
+   await admin.from("trainee_registration_requests").delete().eq("id", request.id);
+   await admin.from("trainees").delete().eq("id", trainee.id);
+   await admin.auth.admin.deleteUser(uid); uid = null;
+   console.error("registration profile update:", profileUpdateError.message);
+   return json({ error: "ذخیره مشخصات اولیه شاگرد انجام نشد." }, 500);
+  }
+  if (traineeNote || preferredTimeSlot) {
+   const noteText = [preferredTimeSlot ? "بازه زمانی ترجیحی: " + preferredTimeSlot : "", traineeNote].filter(Boolean).join("\\n");
+   const { error: noteError } = await admin.from("trainee_notes").insert({ trainee_id: trainee.id, note: noteText });
+   if (noteError) {
+    await admin.from("trainee_registration_requests").delete().eq("id", request.id);
+    await admin.from("trainees").delete().eq("id", trainee.id);
+    await admin.auth.admin.deleteUser(uid); uid = null;
+    console.error("registration note insert:", noteError.message);
+    return json({ error: "ذخیره توضیحات ثبت‌نام انجام نشد." }, 500);
+   }
   }
   return json({ success: true, status: "pending", request_id: request.id, message: passwordless ? "درخواست ارسال شد؛ پس از تأیید مربی، همین دستگاه به‌صورت خودکار وارد می‌شود." : "درخواست ارسال شد؛ پس از تأیید مربی می‌توانید با رمز شخصی وارد شوید." }, 201);
  } catch (e) {
