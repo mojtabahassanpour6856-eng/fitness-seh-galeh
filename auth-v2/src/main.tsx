@@ -66,7 +66,11 @@ function mountIntoExistingAuthScreen(): boolean {
   const mountV2 = () => {
     if (settled) return;
     settled = true;
-    authScreen.querySelectorAll('.auth-card,#authTabs,#coachLoginBox,#traineeLoginBox').forEach(node => node.remove());
+    // Remove only visible legacy cards. The hidden bridge must retain its inputs,
+    // button and authError node because legacy login/recovery handlers still
+    // resolve these IDs through document.getElementById during fallback paths.
+    authScreen.querySelectorAll('.auth-card,#authTabs,#coachLoginBox,#traineeLoginBox')
+      .forEach(node => { if (!node.closest(`#${BRIDGE_ID}`)) node.remove(); });
     createRoot(mountPoint).render(<App />);
     host.style.visibility = 'visible';
     authScreen.dataset.sehReady = 'true';
