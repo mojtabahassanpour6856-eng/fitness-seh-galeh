@@ -90,11 +90,17 @@ jobs:
             }));
             if (!coach.email || !coach.password) throw new Error('Coach form fields missing');
 
+            // Reset the isolated page to the known landing state rather than
+            // assuming every form variant exposes the same back-button label.
+            await page.reload({ waitUntil: 'load' });
+            await page.waitForFunction(() => {
+              const host = document.querySelector('#seh-auth-v2-host');
+              return host && host.shadowRoot &&
+                [...host.shadowRoot.querySelectorAll('button')].some(el => el.textContent.includes('ورود شاگردان'));
+            }, { timeout: 15000 });
             await page.locator('#seh-auth-v2-host').evaluate(host => {
-              const back = [...host.shadowRoot.querySelectorAll('button')].find(el => /صفحه اصلی/.test(el.textContent));
-              if (back) back.click();
               const trainee = [...host.shadowRoot.querySelectorAll('button')].find(el => el.textContent.includes('ورود شاگردان'));
-              if (!trainee) throw new Error('Trainee entry button missing');
+              if (!trainee) throw new Error('Trainee entry button missing on landing');
               trainee.click();
             });
             await page.waitForFunction(() => {
