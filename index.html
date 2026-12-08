@@ -14828,6 +14828,13 @@ window.sehResetTurnstile=function(){};
   }
   function client(){return window.AUTH_SUPABASE;}
   function addStudentRecovery(){
+    // Auth V2 owns trainee recovery. Remove the legacy phone/code form and never
+    // allow it to fall back to the old 15-minute coach-visible recovery endpoint.
+    if(window.__sehAuthV2ProductionBridgeInstalled){
+      const legacyPanel=$('sehRecoveryStudentPanel');
+      if(legacyPanel)legacyPanel.remove();
+      return;
+    }
     /* There are legacy duplicate traineeLoginBox IDs in the page. Always attach
        recovery to the currently visible login box, not the first hidden legacy copy. */
     const boxes=Array.from(document.querySelectorAll('[id="traineeLoginBox"]'));
@@ -14842,7 +14849,7 @@ window.sehResetTurnstile=function(){};
     panel.className='trainee-auth-block';
     panel.innerHTML=
       '<h3>🔑 بازیابی رمز با تأیید مربی</h3>'+
-      '<p class="muted">بدون پیامک: درخواست را بفرستید. پس از تأیید مربی، فقط کد چهاررقمی را از مربی بگیرید.</p>'+
+      '<p class="muted">بدون پیامک: درخواست را بفرستید. پس از تأیید مربی، کد فقط در همین مرورگر برای شاگرد قابل دریافت است.</p>'+
       '<label for="sehRecoveryPhone">شماره موبایل ثبت‌شده</label><input id="sehRecoveryPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09121234567">'+
       '<button type="button" id="sehRecoveryRequestBtn">📨 درخواست بازیابی رمز</button>'+
       '<div id="sehRecoveryRequestStatus" role="status" style="display:none;white-space:pre-wrap;line-height:1.8;margin-top:8px"></div>'+
@@ -14916,7 +14923,7 @@ window.sehResetTurnstile=function(){};
       box.innerHTML='<div class="v4-table"><table><thead><tr><th>نام شاگرد</th><th>شماره موبایل</th><th>زمان درخواست</th><th>عملیات</th></tr></thead><tbody>'+
         rows.map(r=>{
           const trainee=Array.isArray(r.trainees)?r.trainees[0]:(r.trainees||{});
-          return '<tr><td>'+esc(trainee.full_name||'شاگرد')+'</td><td>'+esc(r.phone_normalized||'')+'</td><td>'+esc(new Date(r.requested_at).toLocaleString('fa-IR'))+'</td><td><button type="button" class="mini" data-seh-recovery-review="approve" data-seh-recovery-id="'+esc(r.id)+'" data-seh-recovery-name="'+esc(trainee.full_name||'شاگرد')+'" data-seh-recovery-phone="'+esc(r.phone_normalized||'')+'">✅ تأیید و تولید کد</button> <button type="button" class="mini danger" data-seh-recovery-review="reject" data-seh-recovery-id="'+esc(r.id)+'">رد</button></td></tr>';
+          return '<tr><td>'+esc(trainee.full_name||'شاگرد')+'</td><td>'+esc(r.phone_normalized||'')+'</td><td>'+esc(new Date(r.requested_at).toLocaleString('fa-IR'))+'</td><td><button type="button" class="mini" data-seh-recovery-review="approve" data-seh-recovery-id="'+esc(r.id)+'" data-seh-recovery-name="'+esc(trainee.full_name||'شاگرد')+'" data-seh-recovery-phone="'+esc(r.phone_normalized||'')+'">✅ تأیید درخواست</button> <button type="button" class="mini danger" data-seh-recovery-review="reject" data-seh-recovery-id="'+esc(r.id)+'">رد</button></td></tr>';
         }).join('')+'</tbody></table></div>';
       box.querySelectorAll('[data-seh-recovery-review]').forEach(b=>b.addEventListener('click',()=>reviewCoachRequest(b)));
     }catch(e){console.error('[seh coach recovery list]',e);box.innerHTML='<p class="v4-danger">دریافت درخواست‌ها انجام نشد: '+esc(e?.message||String(e))+'</p>';}
@@ -14925,7 +14932,7 @@ window.sehResetTurnstile=function(){};
   async function reviewCoachRequest(btn){
     const request_id=btn.dataset.sehRecoveryId,decision=btn.dataset.sehRecoveryReview;
     if(!request_id||!['approve','reject'].includes(decision))return;
-    if(!confirm(decision==='approve'?'درخواست بازیابی این شاگرد تأیید شود؟ کد فقط همین بار نمایش داده می‌شود و ۱۵ دقیقه اعتبار دارد.':'درخواست بازیابی رمز رد شود؟'))return;
+    if(!confirm(decision==='approve'?'درخواست بازیابی این شاگرد تأیید شود؟ کد به مربی نمایش داده نمی‌شود و فقط در همان مرورگر شاگرد تا ۲۴ ساعت قابل دریافت است.':'درخواست بازیابی رمز رد شود؟'))return;
     btn.disabled=true;
     try{
       const {data,error}=await client().functions.invoke('trainee-password-recovery',{body:{action:'review',request_id,decision}});
@@ -14933,18 +14940,12 @@ window.sehResetTurnstile=function(){};
       if(decision==='approve'){
         const codeBox=$('sehRecoveryIssuedCode');
         codeBox.style.display='block';
-        codeBox.innerHTML='<h3 style="margin:0 0 8px">🔐 کد بازیابی — فقط همین بار نمایش داده می‌شود</h3>'+
+        codeBox.innerHTML='<h3 style="margin:0 0 8px">✅ درخواست بازیابی تأیید شد</h3>'+
           '<p><b>شاگرد:</b> '+esc(btn.dataset.sehRecoveryName||'شاگرد')+'</p>'+
           '<p><b>شماره:</b> '+esc(btn.dataset.sehRecoveryPhone||'')+'</p>'+
-          '<p style="font-size:24px;font-weight:bold;letter-spacing:4px;margin:12px 0">'+esc(data.recovery_code||'')+'</p>'+
-          '<p>اعتبار: ۱۵ دقیقه. کد را فقط به خود شاگرد بدهید؛ پیامک خودکار ارسال نمی‌شود.</p>'+
-          '<button type="button" id="sehRecoveryCopyDetails">📋 کپی کد بازیابی</button>';
-        $('sehRecoveryCopyDetails').addEventListener('click',async()=>{
-          const textValue='کد بازیابی: '+String(data.recovery_code||'');
-          try{await navigator.clipboard.writeText(textValue);message('sehCoachRecoveryMessage','کد بازیابی کپی شد؛ آن را فقط به خود شاگرد بدهید.',true);}
-          catch(e){message('sehCoachRecoveryMessage','کپی خودکار ممکن نیست؛ کد را از کادر بالا دستی منتقل کنید.',false);}
-        });
-        message('sehCoachRecoveryMessage','درخواست تأیید شد. کد چهاررقمی ۱۵ دقیقه اعتبار دارد و در سرور به‌صورت متن خام نگهداری نمی‌شود.',true);
+          '<p>کد بازیابی به مربی نمایش داده نمی‌شود. شاگرد باید از همان مرورگری که درخواست را ثبت کرده، کد را دریافت کند.</p>'+
+          '<p>اعتبار کد و دسترسی مرورگر: ۲۴ ساعت. کد در سرور به‌صورت رمزنگاری‌شده نگهداری می‌شود.</p>';
+        message('sehCoachRecoveryMessage','درخواست تأیید شد؛ کد فقط در مرورگر شاگرد قابل دریافت است و به مربی نمایش داده نمی‌شود.',true);
       }else{
         $('sehRecoveryIssuedCode').style.display='none';
         message('sehCoachRecoveryMessage','درخواست بازیابی رد شد.',true);
