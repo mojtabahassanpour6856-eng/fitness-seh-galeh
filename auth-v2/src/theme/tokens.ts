@@ -3,6 +3,7 @@ import coachEntryImage from '../../../assets/auth/trainee-entry.png';
 import brandIcon from '../../../icon.svg';
 
 // Resolve selected, repository-owned brand assets against this module's emitted bundle URL.
+// Keep the two current repository-owned entry images and the app brand icon bundled locally.
 const assetUrl = (asset: string) => new URL(asset, import.meta.url).href;
 
 export const THEME_TOKENS = {
