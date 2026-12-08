@@ -2443,6 +2443,7 @@ if(!window.supabase||typeof window.supabase.createClient!=='function'){
   window.__sehSupabaseSdkLoadFailed=true;
   var sdkErrorBox=document.getElementById('authError');
   if(sdkErrorBox){sdkErrorBox.style.display='block';sdkErrorBox.textContent='کتابخانه اتصال آماده نشد. اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید.';}
+  if(typeof window.__sehSupabaseSdkFailed==='function')window.__sehSupabaseSdkFailed();
   throw new Error('Supabase SDK unavailable; application startup stopped safely.');
 }
 window.AUTH_SUPABASE=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,storage:window.localStorage}});
