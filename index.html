@@ -104,6 +104,8 @@ button:active,.client:active,.meal-card:active,.badge:active{transform:scale(.98
 </style>
 <style>
 #authScreen{position:fixed;inset:0;background:#050a11;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}
+/* Keep the legacy login card from flashing before the Auth V2 module mounts. */
+#authScreen:not([data-seh-ready="true"])>.auth-card{visibility:hidden!important}
 #authScreen .auth-card{width:min(430px,100%);background:#0d1722;border:1px solid #26384a;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #authScreen h2{font-size:22px;text-align:center;margin-bottom:8px}.auth-logo{text-align:center;font-size:38px;margin-bottom:8px}.auth-error{color:#ff8e8e;background:#3a1414;border:1px solid #6d2929;border-radius:10px;padding:10px;margin-top:10px;font-size:12px;display:none}.auth-user{margin:10px 0;color:#cbd5df;font-size:12px;text-align:center}
 body.locked .page{display:none!important}
@@ -15833,23 +15835,28 @@ window.sehNutritionBuilderBridge={
 <script src="./auth-v2/auth-v2-production-bridge.js"></script>
 <script type="module">
 /* Mount Auth V2 only after the pinned local Supabase SDK is ready. */
+function showAuthV2LoadError(message) {
+  var screen = document.getElementById('authScreen');
+  if (!screen) return;
+  var box = document.getElementById('sehAuthV2LoadError');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'sehAuthV2LoadError';
+    box.setAttribute('role', 'alert');
+    box.style.cssText = 'max-width:430px;margin:24px auto;padding:18px;border:1px solid #8b3434;border-radius:16px;background:#211012;color:#ffd6d6;text-align:center;line-height:1.9;font:14px Tahoma,Arial,sans-serif';
+    screen.appendChild(box);
+  }
+  box.textContent = message;
+}
 if (window.__sehSupabaseSdkReady === true &&
     window.AUTH_SUPABASE &&
     typeof window.AUTH_SUPABASE.auth?.signInWithPassword === 'function') {
   import('./auth-v2/dist/assets/auth-v2.js').catch(function (error) {
-    var box = document.getElementById('authError');
-    if (box) {
-      box.style.display = 'block';
-      box.textContent = 'رابط ورود جدید بارگذاری نشد. صفحه را تازه‌سازی کنید؛ اگر مشکل ادامه داشت به مربی اطلاع دهید.';
-    }
+    showAuthV2LoadError('رابط ورود جدید بارگذاری نشد. اتصال اینترنت را بررسی و صفحه را تازه‌سازی کنید؛ اگر مشکل ادامه داشت به مربی اطلاع دهید.');
     console.error('Auth V2 module failed to load:', error);
   });
 } else {
-  var box = document.getElementById('authError');
-  if (box) {
-    box.style.display = 'block';
-    box.textContent = 'کتابخانه اتصال امن بارگذاری نشد؛ ورود تا برقراری اتصال غیرفعال است. صفحه را دوباره بارگذاری کنید.';
-  }
+  showAuthV2LoadError('کتابخانه اتصال امن بارگذاری نشد؛ ورود تا برقراری اتصال غیرفعال است. صفحه را دوباره بارگذاری کنید.');
 }
 </script>
 </body></html>
