@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - integration/auth-v2-production-candidate-20261208
+      - integration/auth-v2-login-only-20261208
     paths:
       - 'auth-v2/src/**'
       - 'index.html'
