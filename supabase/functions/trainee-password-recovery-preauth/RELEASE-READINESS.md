@@ -18,7 +18,7 @@ The current Auth V2 bundle calls `trainee-password-recovery-preauth` with:
 - `code`: request_id and the same browser claim token.
 - `reset`: request_id, claim token, four-digit code, new password.
 
-The browser claim is stored in sessionStorage and remains bound to that browser session. The adapter removes the claim after successful reset.
+The browser claim is stored in sessionStorage and remains bound to that browser tab session. The adapter removes the claim after successful reset and now persists a rotated request ID when the same tab retries after expiry.
 
 The logged-in coach recovery panel in `index.html` has been aligned with the new model:
 - Coach approves or rejects only.
@@ -37,7 +37,7 @@ Production already contains:
 - `private.registration_rate_limits` with RLS enabled and deny-public policy.
 - `public.consume_registration_rate_limit(text, integer, integer)`, SECURITY DEFINER, empty search_path, and service_role execution.
 
-Production does not yet contain the pre-auth columns and five reset RPCs required by the candidate endpoints.
+Production does not yet contain the pre-auth columns and six recovery RPCs required by the candidate endpoints.
 
 The production recovery table's existing attempt constraint permits up to 10 attempts. The candidate tightens this to 5 and includes a preflight guard that aborts if any existing row exceeds 5. A read-only aggregate check found no rows above that threshold. A separate preflight guard refuses to proceed if any legacy row is already in `processing`, because such a row would need manual reconciliation.
 
@@ -59,7 +59,7 @@ It adds:
 - explicit revokes from PUBLIC/anon/authenticated and grants to service_role;
 - claim expiry index and unique open-request index including processing.
 
-It does not recreate the production rate limiter. It does not add the two test-schema RPCs that the current endpoint source does not call (`create_trainee_password_recovery_request_no_sms` and `claim_trainee_recovery_code_no_sms`).
+It does not recreate the production rate limiter. It includes the atomic request-creation RPC called by the pre-auth endpoint. It excludes only `claim_trainee_recovery_code_no_sms`, which the current endpoint source does not call.
 
 ### Why it is not in the normal migrations folder yet
 
