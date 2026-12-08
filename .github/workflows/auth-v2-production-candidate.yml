@@ -60,16 +60,15 @@ jobs:
           fi
           echo "Relocatable Auth V2 bundle verified."
       - name: Commit embedded bundle to isolated candidate branch
-        working-directory: ..
         shell: bash
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f auth-v2/dist
-          if git diff --cached --quiet; then
+          git -C .. config user.name "github-actions[bot]"
+          git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C .. add -f auth-v2/dist
+          if git -C .. diff --cached --quiet; then
             echo "No bundle changes."
           else
-            git commit -m "Build embedded Auth V2 bundle for production candidate"
-            git push origin HEAD:integration/auth-v2-production-candidate-20261208
+            git -C .. commit -m "Build embedded Auth V2 bundle for production candidate"
+            git -C .. push origin HEAD:integration/auth-v2-production-candidate-20261208
           fi
