@@ -9,12 +9,14 @@ import {PrototypeNotice} from '../ui/PrototypeNotice';
 interface TraineeLoginScreenProps {
   authService: AuthServiceAdapter;
   onNavigateRegister: () => void;
+  onNavigateRecovery: () => void;
   onBackToLanding: () => void;
 }
 
 export const TraineeLoginScreen: React.FC<TraineeLoginScreenProps> = ({
   authService,
   onNavigateRegister,
+  onNavigateRecovery,
   onBackToLanding,
 }) => {
   const [mobile, setMobile] = useState('');
@@ -155,6 +157,7 @@ export const TraineeLoginScreen: React.FC<TraineeLoginScreenProps> = ({
 
         {/* Secondary Actions */}
         <div className="mt-4 pt-3.5 border-t border-white/[0.08] flex flex-col gap-2">
+          <ActionButton variant="ghost" onClick={onNavigateRecovery} disabled={isLoading}>فراموشی رمز عبور</ActionButton>
           <ActionButton
             variant="secondary"
             onClick={onNavigateRegister}
