@@ -1,0 +1,47 @@
+import {useCallback,useEffect,useState} from 'react';
+import {AuthLandingScreen} from './components/auth/AuthLandingScreen';
+import {CoachLoginScreen} from './components/auth/CoachLoginScreen';
+import {TraineeLoginScreen} from './components/auth/TraineeLoginScreen';
+import {TraineeRecoveryScreen} from './components/auth/TraineeRecoveryScreen';
+import {TraineeRegisterScreen} from './components/auth/TraineeRegisterScreen';
+import {AuthShell} from './components/ui/AuthShell';
+import {mirrorAuthAdapter} from './services/mirrorAuthAdapter';
+import type {AuthScreen} from './types/auth';
+
+const VALID_SCREENS:AuthScreen[]=['landing','trainee-login','coach-login','trainee-register','trainee-recovery'];
+function getScreenFromHash():AuthScreen {
+  if(typeof window==='undefined') return 'landing';
+  const hash=window.location.hash.replace('#','') as AuthScreen;
+  return VALID_SCREENS.includes(hash)?hash:'landing';
+}
+export default function App() {
+  const [screen,setScreen]=useState<AuthScreen>(()=>getScreenFromHash());
+  const navigateTo=useCallback((nextScreen:AuthScreen)=>{
+    setScreen(nextScreen);
+    if(typeof window!=='undefined'){
+      const targetHash=nextScreen==='landing'?'':`#${nextScreen}`;
+      if(window.location.hash!==targetHash) window.history.pushState(null,'',targetHash||window.location.pathname);
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+  },[]);
+  useEffect(()=>{
+    const handle=()=>setScreen(getScreenFromHash());
+    window.addEventListener('popstate',handle);window.addEventListener('hashchange',handle);
+    return()=>{window.removeEventListener('popstate',handle);window.removeEventListener('hashchange',handle);};
+  },[]);
+  const back=()=>{
+    switch(screen){
+      case 'trainee-login':case 'coach-login':return {showBack:true,onBack:()=>navigateTo('landing'),backLabel:'صفحه اصلی'};
+      case 'trainee-register':case 'trainee-recovery':return {showBack:true,onBack:()=>navigateTo('trainee-login'),backLabel:'بازگشت به ورود شاگرد'};
+      default:return {showBack:false};
+    }
+  };
+  const cfg=back();
+  return <AuthShell showBack={cfg.showBack} onBack={cfg.onBack} backLabel={cfg.backLabel} maxWidthClass={screen==='landing'?'max-w-6xl':'max-w-xl'}>
+    {screen==='landing'&&<AuthLandingScreen onSelectTrainee={()=>navigateTo('trainee-login')} onSelectCoach={()=>navigateTo('coach-login')} onSelectRegister={()=>navigateTo('trainee-register')}/>}
+    {screen==='trainee-login'&&<TraineeLoginScreen authService={mirrorAuthAdapter} onNavigateRegister={()=>navigateTo('trainee-register')} onNavigateRecovery={()=>navigateTo('trainee-recovery')} onBackToLanding={()=>navigateTo('landing')}/>}
+    {screen==='coach-login'&&<CoachLoginScreen authService={mirrorAuthAdapter} onBackToLanding={()=>navigateTo('landing')}/>}
+    {screen==='trainee-register'&&<TraineeRegisterScreen authService={mirrorAuthAdapter} onBackToLogin={()=>navigateTo('trainee-login')} onBackToLanding={()=>navigateTo('landing')}/>}
+    {screen==='trainee-recovery'&&<TraineeRecoveryScreen onBackToLogin={()=>navigateTo('trainee-login')}/>}
+  </AuthShell>;
+}
