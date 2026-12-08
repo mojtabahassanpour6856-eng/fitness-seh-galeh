@@ -119,9 +119,11 @@ function getClientIp(req: Request): string {
   // Prefer the edge proxy's single-address header. Never store the raw address.
   return (req.headers.get("cf-connecting-ip") || req.headers.get("x-real-ip") || "unknown").trim().slice(0, 128);
 }
-function genericRequestResponse() {
-  // Same shape for existing, missing, ambiguous, and already-open accounts.
-  return json({ success: true, status: "received", message: "اگر اطلاعات با یک حساب فعال مطابقت داشته باشد، درخواست برای بررسی ارسال می‌شود." }, 202);
+function genericRequestResponse(requestId: string | null = null) {
+  // Same response shape for existing, missing, ambiguous, and already-open accounts.
+  // request_id is client-generated; returning it lets the same tab rotate a retired ID.
+  return json({ success: true, status: "received", request_id: requestId,
+    message: "اگر اطلاعات با یک حساب فعال مطابقت داشته باشد، درخواست برای بررسی ارسال می‌شود." }, 202);
 }
 
 Deno.serve(async (req: Request) => {
@@ -140,9 +142,28 @@ Deno.serve(async (req: Request) => {
 
     if (action === "request") {
       const phone = normalizePhone(body?.phone);
-      const requestId = String(body?.request_id ?? "");
+      let requestId = String(body?.request_id ?? "");
       const claimToken = String(body?.claim_token ?? "");
       if (!phone || !UUID.test(requestId) || unb64url(claimToken).length !== 32) return genericRequestResponse();
+
+      const claimHash = await hmac("claim-v1|" + claimToken);
+      // sessionStorage is tab-scoped. Reuse only a still-live claim belonging to
+      // this phone; after a terminal/expired request, rotate the request UUID so
+      // the same tab can start a fresh 24-hour recovery cycle without reusing a PK.
+      const { data: prior, error: priorError } = await admin.from("trainee_password_recovery_requests")
+        .select("phone_normalized,status,claim_token_hash,claim_expires_at")
+        .eq("id", requestId).maybeSingle();
+      if (priorError) return genericRequestResponse(requestId);
+      if (prior) {
+        const samePhone = prior.phone_normalized === phone;
+        const sameClaim = prior.claim_token_hash === claimHash;
+        const livePending = ["pending", "approved"].includes(prior.status) &&
+          !!prior.claim_expires_at && new Date(prior.claim_expires_at).getTime() > Date.now();
+        const liveProcessing = prior.status === "processing";
+        if (!(samePhone && sameClaim && (livePending || liveProcessing))) {
+          requestId = crypto.randomUUID();
+        }
+      }
 
       const ipHash = await hashForRateLimit("ip|" + getClientIp(req));
       const phoneHash = await hashForRateLimit("phone|" + phone);
@@ -150,15 +171,14 @@ Deno.serve(async (req: Request) => {
         consumeLimit(admin, ipHash, 3600, 10),
         consumeLimit(admin, phoneHash, 3600, 3),
       ]);
-      if (!ipAllowed || !phoneAllowed) return genericRequestResponse();
+      if (!ipAllowed || !phoneAllowed) return genericRequestResponse(requestId);
 
       const { data: matches, error: lookupError } = await admin.from("trainees")
         .select("id,auth_user_id,coach_user_id,approval_status,phone_normalized")
         .eq("phone_normalized", phone).eq("approval_status", "active").limit(2);
-      if (lookupError || !Array.isArray(matches) || matches.length !== 1 || !matches[0].auth_user_id) return genericRequestResponse();
+      if (lookupError || !Array.isArray(matches) || matches.length !== 1 || !matches[0].auth_user_id) return genericRequestResponse(requestId);
       const trainee = matches[0];
 
-      const claimHash = await hmac("claim-v1|" + claimToken);
       const claimExpires = new Date(Date.now() + CLAIM_TTL_MS).toISOString();
       const { data: requestState, error: requestError } = await admin.rpc("create_trainee_password_recovery_request_no_sms", {
         p_request_id: requestId,
@@ -169,12 +189,12 @@ Deno.serve(async (req: Request) => {
         p_request_ip_hash: ipHash,
         p_request_phone_hash: phoneHash,
       });
-      // Same response for created, existing, expired, busy, and unknown accounts.
-      // The database RPC serializes per-trainee creation and never rotates a live claim.
+      // Per-trainee advisory locking and the partial unique index make creation atomic.
+      // A live request is never taken over by a different browser claim.
       if (requestError || !["created", "open", "processing"].includes(String(requestState))) {
-        return genericRequestResponse();
+        return genericRequestResponse(requestId);
       }
-      return genericRequestResponse();
+      return genericRequestResponse(requestId);
     }
 
     if (action === "code" || action === "reset") {
