@@ -12,6 +12,7 @@ on:
       - 'auth-v2/package.json'
       - 'auth-v2/package-lock.json'
       - 'auth-v2/vite.config.ts'
+      - 'supabase/functions/trainee-registration-request/**'
       - '.github/workflows/auth-v2-production-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +32,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: auth-v2/package-lock.json
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check registration Edge Function
+        run: deno check ../supabase/functions/trainee-registration-request/index.ts
       - name: Install locked dependencies
         run: npm ci --legacy-peer-deps
       - name: TypeScript check
