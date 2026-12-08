@@ -1,0 +1,120 @@
+name: Auth V2 real-browser UI regression
+
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'auth-v2/**'
+      - '.github/workflows/test-auth-v2-ui-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  auth-v2-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Playwright and Chromium
+        run: |
+          npm init -y
+          npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Exercise production Auth V2 shell with isolated Supabase stub
+        run: |
+          cat > auth-v2-ui-check.cjs <<'NODE'
+          const { chromium } = require('playwright');
+          const path = require('path');
+          (async () => {
+            const browser = await chromium.launch({ headless: true });
+            const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+            const pageErrors = [];
+            page.on('pageerror', error => pageErrors.push(error.message));
+            await page.route('**/vendor/supabase-2.119.0.js', route => route.fulfill({
+              status: 200,
+              contentType: 'application/javascript',
+              body: `
+                window.supabase = { createClient: function () { return {
+                  auth: {
+                    getSession: async function () { return { data: { session: null }, error: null }; },
+                    onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; },
+                    signInWithPassword: async function () { return { data: { user: null, session: null }, error: { message: 'isolated test stub' } }; },
+                    setSession: async function () { return { data: { session: null }, error: null }; },
+                    signOut: async function () { return { error: null }; }
+                  },
+                  from: function () { return { select: function () { return this; }, eq: function () { return this; }, limit: async function () { return { data: [], error: null }; } }; }
+                }; } };
+              `
+            }));
+            await page.goto('file://' + path.resolve('index.html'), { waitUntil: 'load' });
+            await page.waitForSelector('#seh-auth-v2-host #root', { timeout: 15000 });
+            await page.waitForFunction(() => {
+              const host = document.querySelector('#seh-auth-v2-host');
+              return host && host.shadowRoot && host.shadowRoot.querySelector('button');
+            }, { timeout: 10000 });
+            const landing = await page.locator('#seh-auth-v2-host').evaluate(host => {
+              const root = host.shadowRoot;
+              return {
+                traineeCard: [...root.querySelectorAll('h3')].some(el => el.textContent.includes('ورود شاگردان')),
+                coachCard: [...root.querySelectorAll('h3')].some(el => el.textContent.includes('ورود مربیان')),
+                legacyCardRemoved: !document.querySelector('#authScreen > .auth-card'),
+                readyFlag: document.querySelector('#authScreen').dataset.sehReady === 'true',
+                shadowRoot: !!root
+              };
+            });
+            if (!landing.traineeCard || !landing.coachCard || !landing.legacyCardRemoved || !landing.readyFlag || !landing.shadowRoot)
+              throw new Error('Auth V2 landing contract failed: ' + JSON.stringify(landing));
+
+            const root = page.locator('#seh-auth-v2-host').locator('..');
+            await page.locator('#seh-auth-v2-host').evaluate(host => {
+              const button = [...host.shadowRoot.querySelectorAll('button')].find(el => el.textContent.includes('ورود مربیان'));
+              if (!button) throw new Error('Coach entry button missing');
+              button.click();
+            });
+            await page.waitForFunction(() => {
+              const r = document.querySelector('#seh-auth-v2-host')?.shadowRoot;
+              return r && [...r.querySelectorAll('input')].some(el => el.type === 'email') &&
+                [...r.querySelectorAll('input')].some(el => el.type === 'password');
+            });
+            const coach = await page.locator('#seh-auth-v2-host').evaluate(host => ({
+              email: !!host.shadowRoot.querySelector('input[type="email"]'),
+              password: !!host.shadowRoot.querySelector('input[type="password"]'),
+              heading: host.shadowRoot.body?.innerText || host.shadowRoot.textContent
+            }));
+            if (!coach.email || !coach.password) throw new Error('Coach form fields missing');
+
+            await page.locator('#seh-auth-v2-host').evaluate(host => {
+              const back = [...host.shadowRoot.querySelectorAll('button')].find(el => /صفحه اصلی/.test(el.textContent));
+              if (back) back.click();
+              const trainee = [...host.shadowRoot.querySelectorAll('button')].find(el => el.textContent.includes('ورود شاگردان'));
+              if (!trainee) throw new Error('Trainee entry button missing');
+              trainee.click();
+            });
+            await page.waitForFunction(() => {
+              const r = document.querySelector('#seh-auth-v2-host')?.shadowRoot;
+              return r && [...r.querySelectorAll('input')].some(el => /tel/.test(el.type) || /موبایل/.test(el.placeholder + ' ' + el.getAttribute('aria-label')));
+            }, { timeout: 10000 });
+            const trainee = await page.locator('#seh-auth-v2-host').evaluate(host => ({
+              phone: [...host.shadowRoot.querySelectorAll('input')].some(el => el.type === 'tel' || /موبایل/.test(el.placeholder + ' ' + el.getAttribute('aria-label'))),
+              password: [...host.shadowRoot.querySelectorAll('input')].some(el => el.type === 'password'),
+              recoveryLink: host.shadowRoot.textContent.includes('فراموش')
+            }));
+            if (!trainee.phone || !trainee.password || !trainee.recoveryLink)
+              throw new Error('Trainee login contract failed: ' + JSON.stringify(trainee));
+
+            await page.setViewportSize({ width: 1440, height: 1000 });
+            const desktopWidth = await page.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
+            await page.setViewportSize({ width: 375, height: 740 });
+            const mobileWidth = await page.locator('#seh-auth-v2-host').evaluate(el => el.getBoundingClientRect().width);
+            if (mobileWidth <= 0 || mobileWidth > 375 || desktopWidth <= 0) throw new Error('Auth V2 responsive host sizing failed');
+            if (pageErrors.length) throw new Error('Browser runtime errors: ' + pageErrors.join(' | '));
+            console.log(JSON.stringify({ landing, coach: { email: coach.email, password: coach.password }, trainee, desktopWidth, mobileWidth, pageErrors }, null, 2));
+            await browser.close();
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+          node auth-v2-ui-check.cjs
