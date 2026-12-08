@@ -4,11 +4,15 @@ on:
     branches:
       - integration/auth-v2-production-candidate-20261208
     paths:
-      - 'auth-v2/**'
+      - 'auth-v2/src/**'
+      - 'auth-v2/index.html'
+      - 'auth-v2/package.json'
+      - 'auth-v2/package-lock.json'
+      - 'auth-v2/vite.config.ts'
       - '.github/workflows/auth-v2-production-candidate.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -30,3 +34,41 @@ jobs:
         run: npm run lint
       - name: Vite production build
         run: npm run build
+      - name: Create stable embedded JavaScript entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          JS="$(find auth-v2/dist/assets -maxdepth 1 -type f -name '*.js' -print -quit)"
+          CSS="$(find auth-v2/dist/assets -maxdepth 1 -type f -name '*.css' -print -quit)"
+          test -n "$JS" && test -n "$CSS"
+          cp "$JS" auth-v2/dist/assets/auth-v2.js
+          echo "Generated stable entry and stylesheet."
+      - name: Verify relocatable embedded bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          JS="auth-v2/dist/assets/auth-v2.js"
+          test -s "$JS"
+          grep -Fq "seh-auth-v2-host" "$JS"
+          grep -Fq "AUTH_SUPABASE" "$JS"
+          grep -Fq ".css" "$JS"
+          test "$(find auth-v2/dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
+          test "$(find auth-v2/dist/assets -maxdepth 1 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' -o -name '*.svg' \) | wc -l)" -ge 2
+          if grep -Fq '"/assets/' "$JS" || grep -Fq "'/assets/" "$JS" || grep -Fq 'url(/assets/' "$JS"; then
+            echo "Unexpected root-relative asset URL found in bundle."
+            exit 1
+          fi
+          echo "Relocatable Auth V2 bundle verified."
+      - name: Commit embedded bundle to isolated candidate branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f auth-v2/dist
+          if git diff --cached --quiet; then
+            echo "No bundle changes."
+          else
+            git commit -m "Build embedded Auth V2 bundle for production candidate"
+            git push origin HEAD:integration/auth-v2-production-candidate-20261208
+          fi
