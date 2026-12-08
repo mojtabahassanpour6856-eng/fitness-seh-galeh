@@ -1,5 +1,5 @@
-import traineeEntryImage from '../../../assets/auth/coach-entry.png';
-import coachEntryImage from '../../../assets/auth/trainee-entry.png';
+import traineeEntryImage from '../assets/images/trainee_entry_1796475961687.jpg';
+import coachEntryImage from '../assets/images/coach_entry_1796475961756.jpg';
 import brandIcon from '../../../icon.svg';
 
 // Resolve selected, repository-owned brand assets against this module's emitted bundle URL.
