@@ -101,7 +101,7 @@ Required deployment settings:
   - five-attempt lockout;
   - code and claim expiry.
 
-The local E2E workflow is running/has been added; final success must be confirmed before this candidate can be considered release-ready. It does not touch either hosted Supabase project.
+The local Supabase E2E workflow completed successfully on PR head `a4f06c649da9e00caee1d527caa2b3a148414310` (run `48127146164`, job `147693118426`). It applied the candidate migration to a disposable local Supabase instance, type-checked both functions, and passed the full no-JWT request/code/reset lifecycle against local GoTrue. The log explicitly reports: `PASS: pre-auth no-JWT request/code/reset, account-enumeration response, browser claim isolation, coach JWT/ownership, code secrecy, real GoTrue reset, replay block, five-attempt lockout, and claim expiry.` The six reset-orchestration unit tests also passed. This run did not touch either hosted Supabase project.
 
 ## 6. Release gates still outstanding
 
