@@ -10,6 +10,38 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // Guard the real host handoff's pre-linked trainee path: an already matching
 // auth_user_id must bypass the account-link PATCH entirely.
 const hostHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+
+// Registration contract guard: age is stored on the trainee profile, while the
+// coach review panel must read it through trainee_id (not assume birth_date).
+const registrationAdapter = fs.readFileSync(
+  path.join(root, "auth-v2/src/services/productionAuthAdapter.ts"), "utf8"
+);
+const registrationFunction = fs.readFileSync(
+  path.join(root, "supabase/functions/trainee-registration-request/index.ts"), "utf8"
+);
+assert.ok(registrationAdapter.includes("age: Number(normalizeDigits(payload.age))"),
+  "Auth V2 must send the validated trainee age");
+for (const field of ["height", "current_weight", "goal", "training_history",
+  "injuries", "home_equipment", "training_type", "weekly_sessions",
+  "training_days", "training_time"]) {
+  assert.ok(registrationFunction.includes(field),
+    "registration backend must preserve the " + field + " field");
+}
+assert.ok(registrationFunction.includes("age, height, current_weight: weight"),
+  "registration backend must save age and body metrics to the trainee profile");
+assert.ok(registrationFunction.includes('from("trainee_notes").insert'),
+  "registration backend must retain notes and preferred time slot in trainee notes");
+assert.ok(hostHtml.includes(".select('id,trainee_id,full_name,phone,created_at,status"),
+  "coach review query must include trainee_id for age lookup");
+assert.ok(hostHtml.includes("ageByTrainee.get(String(r.trainee_id))"),
+  "coach review panel must display age from the trainee profile");
+assert.ok(hostHtml.includes("با همان شماره موبایل و رمز شخصی ثبت‌نام وارد می‌شود"),
+  "coach approval must explain the actual personal-password login flow");
+assert.ok(!hostHtml.includes("رمز ورود اولیه 123456"),
+  "coach approval must not promise the obsolete default password");
+assert.ok(hostHtml.includes("value!==null&&value!==undefined&&value!==''"),
+  "schedule application must not overwrite existing profile fields with empty request values");
+console.log("PASS: trainee registration data contract and coach approval messaging are aligned.");
 const traineeAuthStart = hostHtml.indexOf("async function setupTraineeAuth(user)");
 assert.notEqual(traineeAuthStart, -1, "host trainee auth handler must exist");
 const traineeAuthEnd = hostHtml.indexOf("\n  }", traineeAuthStart);
