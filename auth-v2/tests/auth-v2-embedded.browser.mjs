@@ -35,10 +35,15 @@ assert.ok(hostHtml.includes(".select('id,trainee_id,full_name,phone,created_at,s
   "coach review query must include trainee_id for age lookup");
 assert.ok(hostHtml.includes("ageByTrainee.get(String(r.trainee_id))"),
   "coach review panel must display age from the trainee profile");
-assert.ok(hostHtml.includes("با همان شماره موبایل و رمز شخصی ثبت‌نام وارد می‌شود"),
+const coachReviewStart = hostHtml.indexOf("window.reviewTraineeRequest=async function(id,decision){");
+const coachReviewEnd = hostHtml.indexOf("\n  window.setCoachFilter", coachReviewStart);
+assert.ok(coachReviewStart >= 0 && coachReviewEnd > coachReviewStart,
+  "coach registration review handler must exist");
+const coachReviewSource = hostHtml.slice(coachReviewStart, coachReviewEnd);
+assert.ok(coachReviewSource.includes("با همان شماره موبایل و رمز شخصی ثبت‌نام وارد می‌شود"),
   "coach approval must explain the actual personal-password login flow");
-assert.ok(!hostHtml.includes("رمز ورود اولیه 123456"),
-  "coach approval must not promise the obsolete default password");
+assert.ok(!coachReviewSource.includes("123456") && !coachReviewSource.includes("ورود خودکار"),
+  "coach approval must not promise an obsolete default password or automatic login");
 assert.ok(hostHtml.includes("value!==null&&value!==undefined&&value!==''"),
   "schedule application must not overwrite existing profile fields with empty request values");
 console.log("PASS: trainee registration data contract and coach approval messaging are aligned.");
