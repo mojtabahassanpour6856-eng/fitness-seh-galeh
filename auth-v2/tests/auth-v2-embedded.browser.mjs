@@ -10,6 +10,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // Guard the real host handoff's pre-linked trainee path: an already matching
 // auth_user_id must bypass the account-link PATCH entirely.
 const hostHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const serviceWorkerSource = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+assert.doesNotThrow(() => new Function(serviceWorkerSource), "service worker must be valid JavaScript before candidate publication");
 
 // Registration contract guard: age is stored on the trainee profile, while the
 // coach review panel must read it through trainee_id (not assume birth_date).
@@ -436,6 +438,17 @@ try {
       return !!host && host.dataset.sehReady !== "fallback" &&
         host.style.visibility === "visible" && !!host.shadowRoot?.querySelector("button");
     }, { timeout: 20000 });
+    await page.waitForFunction(() => {
+      const images = [...(document.getElementById("seh-auth-v2-host")?.shadowRoot?.querySelectorAll("img") || [])];
+      return images.length >= 2 && images.every(image => image.complete && image.naturalWidth > 0);
+    }, { timeout: 12000 });
+    const entryImageResults = await page.evaluate(() => {
+      const root = document.getElementById("seh-auth-v2-host")?.shadowRoot;
+      return [...(root?.querySelectorAll("img") || [])].map(image => ({ alt: image.alt, src: image.currentSrc || image.src, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight }));
+    });
+    assert.ok(entryImageResults.some(image => image.alt.includes("ورزشکار") && image.naturalWidth > 0), "trainee entry portrait must load as a real image in Chromium");
+    assert.ok(entryImageResults.some(image => image.alt.includes("مربی") && image.naturalWidth > 0), "coach entry portrait must load as a real image in Chromium");
+    console.log("PASS: trainee and coach entry portraits load in Chromium.");
 
     const installAuthStub = async (scenario = "success") => page.evaluate(scenario => {
       const state = { calls: [], session: null, role: null, scenario };

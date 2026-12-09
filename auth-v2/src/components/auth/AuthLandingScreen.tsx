@@ -143,7 +143,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                     src={THEME_TOKENS.assets.traineeEntryImage}
                     alt="ورزشکار در حال تمرین در باشگاه فیتنس سه‌قلعه"
                     referrerPolicy="no-referrer"
-                    onError={() => setTraineeImgErr(true)}
+                    onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied !== 'true') { image.dataset.fallbackApplied = 'true'; image.src = THEME_TOKENS.assets.traineeEntryImageFallback; } else { setTraineeImgErr(true); } }}
                     className="w-full h-full object-cover object-[center_20%] transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                   />
                 ) : (
@@ -199,7 +199,7 @@ export const AuthLandingScreen: React.FC<AuthLandingScreenProps> = ({
                     src={THEME_TOKENS.assets.coachEntryImage}
                     alt="مربی حرفه‌ای بدنسازی باشگاه فیتنس سه‌قلعه"
                     referrerPolicy="no-referrer"
-                    onError={() => setCoachImgErr(true)}
+                    onError={(event) => { const image = event.currentTarget; if (image.dataset.fallbackApplied !== 'true') { image.dataset.fallbackApplied = 'true'; image.src = THEME_TOKENS.assets.coachEntryImageFallback; } else { setCoachImgErr(true); } }}
                     className="w-full h-full object-cover object-[center_18%] transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                   />
                 ) : (
