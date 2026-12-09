@@ -620,6 +620,13 @@ try {
       "successful password reset must clear the recovery capability from session storage");
     console.log("PASS: embedded Auth V2 trainee recovery request, approval, code retrieval, and password reset flow.");
 
+    await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => {
+      const h = document.getElementById("seh-auth-v2-host");
+      return !!h && h.dataset.sehReady !== "fallback" && h.style.visibility === "visible" &&
+        !!h.shadowRoot?.querySelector("button");
+    }, { timeout: 20000 });
+    await installAuthStub();
     const coachHost = page.locator("#seh-auth-v2-host");
     await coachHost.getByRole("button", { name: /ورود مربیان/ }).first().click();
     await coachHost.getByRole("heading", { name: "ورود مربیان" }).waitFor();
