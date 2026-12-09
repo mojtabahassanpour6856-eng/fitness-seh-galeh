@@ -7,16 +7,10 @@ import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const mime = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".woff": "font/woff",
-  ".woff2": "font/woff2",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
 };
 const server = http.createServer((req, res) => {
   const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
@@ -33,7 +27,60 @@ const base = "http://127.0.0.1:" + server.address().port;
 const browser = await chromium.launch({ headless: true });
 try {
   for (const viewport of [{ width: 375, height: 812 }, { width: 1365, height: 900 }]) {
-    const page = await browser.newPage({ viewport });
+    const context = await browser.newContext({ viewport });
+    await context.addInitScript(() => {
+      const state = { calls: [], session: null, role: null };
+      const auth = {
+        async signInWithPassword(input) {
+          state.calls.push({ method: "signInWithPassword", input });
+          const isTrainee = String(input.email || "").startsWith("trainee.");
+          state.role = isTrainee ? "trainee" : "coach";
+          const user = { id: isTrainee ? "test-trainee-user" : "test-coach-user", email: input.email || null };
+          state.session = { user, access_token: "mock-access-token", refresh_token: "mock-refresh-token" };
+          return { data: { user, session: state.session }, error: null };
+        },
+        async setSession(session) {
+          state.calls.push({ method: "setSession" });
+          state.session = { ...state.session, ...session };
+          return { data: { session: state.session }, error: null };
+        },
+        async getSession() {
+          state.calls.push({ method: "getSession" });
+          return { data: { session: state.session }, error: null };
+        },
+        async signOut() {
+          state.calls.push({ method: "signOut" });
+          state.session = null;
+          return { data: {}, error: null };
+        },
+      };
+      window.__authV2TestState = state;
+      window.AUTH_SUPABASE = {
+        auth,
+        from(table) {
+          state.calls.push({ method: "from", table });
+          return {
+            select() { return this; },
+            eq() { return this; },
+            async maybeSingle() {
+              return { data: { role: state.role }, error: null };
+            },
+          };
+        },
+      };
+      window.finishLogin = async user => {
+        state.calls.push({ method: "finishLogin", userId: user.id });
+        const screen = document.getElementById("authScreen");
+        const bar = document.getElementById("authUserBar");
+        const label = document.getElementById("authUserText");
+        if (screen) screen.style.display = "none";
+        if (document.body) document.body.classList.remove("locked");
+        if (bar) bar.style.display = "block";
+        if (label) label.textContent = state.role === "trainee" ? "شاگرد آزمایشی" : "مربی آزمایشی";
+      };
+    });
+
+    const page = await context.newPage();
     const diagnostics = { pageErrors: [], consoleErrors: [], externalRequests: [] };
     page.on("pageerror", e => diagnostics.pageErrors.push({ message: e.message, stack: e.stack || "" }));
     page.on("console", m => { if (m.type() === "error") diagnostics.consoleErrors.push(m.text()); });
@@ -43,8 +90,7 @@ try {
     await page.waitForFunction(() => {
       const host = document.getElementById("seh-auth-v2-host");
       return !!host && host.dataset.sehReady !== "fallback" &&
-        host.style.visibility === "visible" &&
-        !!host.shadowRoot?.querySelector("button");
+        host.style.visibility === "visible" && !!host.shadowRoot?.querySelector("button");
     }, { timeout: 20000 });
 
     const host = page.locator("#seh-auth-v2-host");
@@ -54,44 +100,61 @@ try {
     assert.equal(await page.locator("#authScreen #traineeLoginBox").count(), 0,
       "legacy visible trainee login must be removed after V2 mounts");
 
-    const traineePortal = host.getByRole("button", { name: /ورود شاگردان/ }).first();
-    await traineePortal.click();
+    await host.getByRole("button", { name: /ورود شاگردان/ }).first().click();
     await host.getByRole("heading", { name: "ورود شاگردان" }).waitFor();
-    assert.equal(await host.locator('input[type="tel"]').count(), 1,
-      "trainee screen must expose one mobile input");
-    assert.equal(await host.locator('input[type="password"]').count(), 1,
-      "trainee screen must expose password input");
+    assert.equal(await host.locator('input[type="tel"]').count(), 1);
+    assert.equal(await host.locator('input[type="password"]').count(), 1);
     await host.getByRole("button", { name: "ورود", exact: true }).click();
     await host.getByRole("alert").first().waitFor();
     assert.ok((await host.getByRole("alert").first().innerText()).trim().length > 0,
       "empty trainee submission must show validation feedback");
 
-    await host.getByRole("button", { name: "بازگشت به صفحه اصلی ورود" }).click();
-    const coachPortal = host.getByRole("button", { name: /ورود مربیان/ }).first();
-    await coachPortal.click();
-    await host.getByRole("heading", { name: "ورود مربیان" }).waitFor();
-    assert.equal(await host.locator('input[type="email"]').count(), 1,
-      "coach screen must expose email input");
-    assert.equal(await host.locator('input[type="password"]').count(), 1,
-      "coach screen must expose password input");
-    await host.getByRole("button", { name: "ورود مربی", exact: true }).click();
-    await host.getByRole("alert").first().waitFor();
+    await host.locator('input[type="tel"]').fill("09121234567");
+    await host.locator('input[type="password"]').fill("test-password-123");
+    await host.getByRole("button", { name: "ورود", exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("authScreen")?.style.display === "none",
+      { timeout: 10000 });
+    const traineeCalls = await page.evaluate(() => window.__authV2TestState.calls);
+    assert.ok(traineeCalls.some(call => call.method === "setSession"),
+      "trainee adapter must persist the returned session");
+    assert.ok(traineeCalls.some(call => call.method === "getSession"),
+      "trainee adapter must verify the persisted session");
+    assert.ok(traineeCalls.some(call => call.method === "from" && call.table === "profiles"),
+      "trainee alias login must verify the trainee profile role");
+    assert.ok(traineeCalls.some(call => call.method === "finishLogin" && call.userId === "test-trainee-user"),
+      "trainee adapter must hand the authenticated user to the host login flow");
+    console.log("PASS: trainee successful adapter flow with isolated Supabase stub at " + viewport.width + "px.");
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("seh-auth-v2-host")?.dataset.sehReady === "true",
+      { timeout: 20000 });
+    const coachHost = page.locator("#seh-auth-v2-host");
+    await coachHost.getByRole("button", { name: /ورود مربیان/ }).first().click();
+    await coachHost.getByRole("heading", { name: "ورود مربیان" }).waitFor();
+    assert.equal(await coachHost.locator('input[type="email"]').count(), 1);
+    assert.equal(await coachHost.locator('input[type="password"]').count(), 1);
+    await coachHost.locator('input[type="email"]').fill("coach@sehgaleh.ir");
+    await coachHost.locator('input[type="password"]').fill("test-password-123");
+    await coachHost.getByRole("button", { name: "ورود مربی", exact: true }).click();
+    await page.waitForFunction(() => document.getElementById("authScreen")?.style.display === "none",
+      { timeout: 10000 });
+    const coachCalls = await page.evaluate(() => window.__authV2TestState.calls);
+    assert.ok(coachCalls.some(call => call.method === "from" && call.table === "profiles"),
+      "coach adapter must check the profile role");
+    assert.ok(coachCalls.some(call => call.method === "finishLogin" && call.userId === "test-coach-user"),
+      "coach adapter must hand the authenticated user to the host login flow");
 
     const authRuntimeErrors = diagnostics.pageErrors.filter(error =>
       /auth-v2|seh-auth-v2|productionAuthAdapter|AuthV2/i.test(error.stack + " " + error.message)
     );
     assert.deepEqual(authRuntimeErrors, [],
       "no uncaught Auth V2 runtime errors: " + JSON.stringify(authRuntimeErrors));
-    if (diagnostics.pageErrors.length) {
-      console.log("INFO: pre-existing app-shell page errors outside Auth V2 scope: " +
-        JSON.stringify(diagnostics.pageErrors));
-    }
     assert.deepEqual(diagnostics.externalRequests, [],
       "test must not contact external services: " + JSON.stringify(diagnostics.externalRequests));
-    await page.close();
-    console.log("PASS: embedded Auth V2 render, legacy-card removal, trainee/coach navigation and form validation at " + viewport.width + "px.");
+    await context.close();
+    console.log("PASS: coach successful adapter flow with isolated Supabase stub at " + viewport.width + "px.");
   }
-  console.log("PASS: Auth V2 embedded browser smoke tests completed without external auth or database requests.");
+  console.log("PASS: embedded Auth V2 UI, form validation, and successful coach/trainee adapter flows completed without external auth or database requests.");
 } finally {
   await browser.close();
   await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
