@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {AlertCircle, CheckCircle2, Clock, Info, KeyRound, Lock, ShieldAlert, Smartphone} from 'lucide-react';
 import type {RecoveryStage} from '../../types/auth';
+import {mirrorRecoveryService} from '../../services/mirrorRecoveryService';
 import {normalizeDigits, normalizeIranianMobile, validateConfirmPassword, validateIranianMobile, validatePassword, validateRecoveryCode} from '../../utils/validation';
 import {ActionButton} from '../ui/ActionButton';
 import {FormField} from '../ui/FormField';
