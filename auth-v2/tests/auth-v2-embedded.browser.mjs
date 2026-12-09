@@ -95,6 +95,80 @@ try {
 } finally {
   await runtimeBrowser.close();
 }
+
+const linkingBrowser = await chromium.launch({ headless: true });
+try {
+  const linkingPage = await linkingBrowser.newPage();
+  const linkingResult = await linkingPage.evaluate(async source => {
+    const writes = [];
+    const elements = new Map();
+    const element = id => {
+      if (!elements.has(id)) elements.set(id, { style: {}, value: "", textContent: "" });
+      return elements.get(id);
+    };
+    const trainee = {
+      id: "trainee-link-fixture",
+      auth_user_id: null,
+      approval_status: "active",
+      full_name: "شاگرد آزمایشی جدید",
+      phone: "09120000000",
+      phone_normalized: "09120000000",
+      gender: "زن",
+      current_weight: 70,
+      height: 170,
+      training_type: "gym"
+    };
+    window.AUTH_SUPABASE = { auth: { async signOut() { return { error: null }; } } };
+    window.sbGet = async url => {
+      if (url.includes("auth_user_id=eq.test-trainee-user")) return [];
+      if (url.includes("phone_normalized=eq.%2B989120000000")) return [trainee];
+      return [];
+    };
+    window.sbWrite = async (...args) => { writes.push(args); return []; };
+    window.phoneNorm = () => "+989120000000";
+    window.showAuthError = message => { throw new Error("unexpected auth error: " + message); };
+    window.$id = element;
+    window.qsAll = () => [];
+    window.addScheduleUI = () => {};
+    window.showSection = () => {};
+    window.calcAge = () => null;
+    window.isoToJalaliDate = () => "";
+    for (const name of ["loadNutritionForClient","loadWorkoutForClient","loadSupplements",
+      "loadInjuries","loadActivityToday","loadDashboard","loadProgressHistory","loadFastingSummary"]) {
+      window[name] = async () => {};
+    }
+    window.authProfile = null;
+    window.clients = [];
+    window.currentClient = null;
+    const runSetup = new Function(source + "; return setupTraineeAuth;")();
+    await runSetup({ id: "test-trainee-user", phone: "09120000000", user_metadata: {} });
+    return {
+      writes,
+      linkedAuthId: trainee.auth_user_id,
+      authRole: window.authProfile?.role,
+      traineeId: window.currentClient?.id,
+      authScreenDisplay: element("authScreen").style.display
+    };
+  }, traineeAuthRuntimeSource);
+  assert.equal(linkingResult.writes.length, 1,
+    "unlinked trainee runtime must issue exactly one account-link write");
+  assert.equal(linkingResult.writes[0][1], "PATCH",
+    "unlinked trainee account-link write must use PATCH");
+  assert.equal(linkingResult.writes[0][2].auth_user_id, "test-trainee-user",
+    "unlinked trainee PATCH must bind the authenticated user id");
+  assert.equal(linkingResult.linkedAuthId, "test-trainee-user",
+    "unlinked trainee fixture must become linked after successful PATCH");
+  assert.equal(linkingResult.authRole, "trainee",
+    "unlinked trainee runtime must complete trainee authentication");
+  assert.equal(linkingResult.traineeId, "trainee-link-fixture",
+    "unlinked trainee runtime must select the uniquely matched phone record");
+  assert.equal(linkingResult.authScreenDisplay, "none",
+    "unlinked trainee runtime must complete the host login handoff");
+  console.log("PASS: real setupTraineeAuth runtime links one unique unlinked fixture with exactly one PATCH.");
+  await linkingPage.close();
+} finally {
+  await linkingBrowser.close();
+}
 const mime = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
