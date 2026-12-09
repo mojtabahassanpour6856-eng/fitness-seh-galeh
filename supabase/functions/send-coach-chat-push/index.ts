@@ -38,11 +38,16 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
     const { data: trainee, error: traineeError } = await admin
       .from("trainees")
-      .select("id, full_name, coach_user_id")
+      .select("id, full_name, coach_user_id, approval_status")
       .eq("id", traineeId)
       .maybeSingle();
+
     if (traineeError) return reply({ error: "Unable to verify trainee" }, 500);
     if (!trainee || trainee.coach_user_id !== user.id) return reply({ error: "Forbidden" }, 403);
+    if (trainee.approval_status !== "active") {
+      return reply({ error: "Trainee account is not active" }, 403);
+    }
+
     if (!publicKey || !privateKey) {
       return reply({ ok: false, configured: false, reason: "VAPID secrets are not configured yet" }, 200);
     }
@@ -52,13 +57,15 @@ Deno.serve(async (req: Request) => {
       .select("id, endpoint, p256dh, auth")
       .eq("trainee_id", trainee.id);
     if (subError) return reply({ error: "Unable to load trainee subscriptions" }, 500);
-    if (!subscriptions?.length) return reply({ ok: true, sent: 0, reason: "No registered trainee devices" });
+    if (!subscriptions?.length) {
+      return reply({ ok: true, sent: 0, reason: "No registered trainee devices" });
+    }
 
     webpush.setVapidDetails(subject, publicKey, privateKey);
     const payload = JSON.stringify({
       title: "فیتنس سه‌قلعه",
       body: "مربی برای شما پیام جدید فرستاد.",
-      tag: "seh-coach-chat-" + trainee.id
+      tag: "seh-coach-chat-" + trainee.id,
     });
 
     let sent = 0;
