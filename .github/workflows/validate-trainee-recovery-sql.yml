@@ -1,4 +1,5 @@
 name: Validate trainee password recovery SQL syntax
+# Parser-only guard: deliberately has no database credentials or execution step.
 
 on:
   push:
