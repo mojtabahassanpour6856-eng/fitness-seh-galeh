@@ -130,7 +130,7 @@ async function getTraineeRecoveryCode() {
   const stored = readStoredRecovery();
   const data = await invokeRecovery({ action: 'code', request_id: stored.requestId, claim_token: stored.claimToken });
   if (!data) return null;
-  if (!data.success || !/^\\d{4}$/.test(String(data.code || '')) || !data.expires_at) {
+  if (!data.success || !/^\d{4}$/.test(String(data.code || '')) || !data.expires_at) {
     throw new Error('پاسخ معتبر برای کد بازیابی دریافت نشد.');
   }
   return { code: String(data.code), expiresAt: String(data.expires_at) };
@@ -138,7 +138,7 @@ async function getTraineeRecoveryCode() {
 async function completeTraineeRecovery(payload: RecoveryResetPayload): Promise<PrototypeAuthResult> {
   const stored = readStoredRecovery();
   if (normalizedPhone(payload.mobile) !== stored.phone) throw new Error('شماره موبایل با درخواست ثبت‌شده مطابقت ندارد.');
-  if (!/^\\d{4}$/.test(normalizeDigits(payload.code).trim())) throw new Error('کد بازیابی باید دقیقاً ۴ رقم باشد.');
+  if (!/^\d{4}$/.test(normalizeDigits(payload.code).trim())) throw new Error('کد بازیابی باید دقیقاً ۴ رقم باشد.');
   if (payload.newPassword.length < 8 || payload.newPassword.length > 128) throw new Error('رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.');
   if (payload.newPassword !== payload.confirmPassword) throw new Error('رمز جدید و تکرار آن یکسان نیستند.');
   const data = await invokeRecovery({
