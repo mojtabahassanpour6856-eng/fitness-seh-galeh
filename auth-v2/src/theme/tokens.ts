@@ -35,10 +35,12 @@ export const THEME_TOKENS = {
     successSurface: 'rgba(212, 175, 55, 0.08)',
   },
   assets: {
-    traineeEntryImage: assetUrl('assets/auth/trainee-entry.png'),
-    traineeEntryImageFallback: traineeEntryImage,
-    coachEntryImage: assetUrl('assets/auth/coach-entry.png'),
-    coachEntryImageFallback: coachEntryImage,
+    // Prefer the Vite-bundled portraits: their URLs are resolved beside the loaded JS chunk.
+    // Keep the repository-root PNGs as a secondary fallback only.
+    traineeEntryImage: traineeEntryImage,
+    traineeEntryImageFallback: assetUrl('assets/auth/trainee-entry.png'),
+    coachEntryImage: coachEntryImage,
+    coachEntryImageFallback: assetUrl('assets/auth/coach-entry.png'),
     brandIcon: assetUrl(brandIcon),
   },
 } as const;
