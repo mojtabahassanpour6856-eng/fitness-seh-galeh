@@ -476,6 +476,9 @@ try {
             if (name !== "trainee-password-recovery-preauth") return { data: null, error: { message: "unexpected function name" } };
             if (options?.body?.action === "request") return { data: { success: true, status: "received", message: "درخواست ثبت شد." }, error: null };
             if (options?.body?.action === "code") return { data: { success: true, code: "4829", expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() }, error: null };
+            if (options?.body?.action === "reset" && options?.body?.code !== "4829") {
+              return { data: null, error: { message: "کد بازیابی نادرست است.", status: 400 } };
+            }
             if (options?.body?.action === "reset") return { data: { success: true, message: "رمز جدید با موفقیت ثبت شد." }, error: null };
             return { data: null, error: { message: "unexpected recovery action" } };
           }
@@ -609,12 +612,21 @@ try {
       "approved recovery code must be retrieved for the trainee");
     await recoveryHost.locator("#recovery-new-password").fill("new-password-123");
     await recoveryHost.locator("#recovery-confirm-password").fill("new-password-123");
+    await recoveryHost.locator("#recovery-code").fill("1111");
+    await recoveryHost.getByRole("button", { name: "ثبت رمز جدید" }).click();
+    await recoveryHost.getByRole("alert").waitFor();
+    assert.ok((await recoveryHost.getByRole("alert").innerText()).includes("کد بازیابی نادرست است"),
+      "incorrect recovery code must be surfaced without completing password reset");
+    assert.equal(await recoveryHost.getByText("رمز عبور با موفقیت تغییر کرد").count(), 0,
+      "incorrect code must not show the completed state");
+    await recoveryHost.locator("#recovery-code").fill("۴۸۲۹");
     await recoveryHost.getByRole("button", { name: "ثبت رمز جدید" }).click();
     await recoveryHost.getByText("رمز عبور با موفقیت تغییر کرد").waitFor();
     const recoveryCalls = await page.evaluate(() => window.__authV2TestState.calls.filter(x => x.method === "functions.invoke"));
-    assert.deepEqual(recoveryCalls.map(x => x.body.action), ["request", "code", "reset"],
+    assert.deepEqual(recoveryCalls.map(x => x.body.action), ["request", "code", "reset", "reset"],
       "recovery adapter must call request, code, and reset in order");
-    assert.equal(recoveryCalls[2].body.code, "4829", "reset must submit the approved code");
+    assert.deepEqual(recoveryCalls.slice(2).map(x => x.body.code), ["1111", "4829"],
+      "wrong code must be rejected and Persian digits normalized before retry");
     assert.equal(recoveryCalls[2].body.new_password, "new-password-123", "reset must submit the new password");
     assert.equal(await page.evaluate(() => sessionStorage.getItem("fsg.authv2.recovery.v1")), null,
       "successful password reset must clear the recovery capability from session storage");
