@@ -29,8 +29,8 @@ for (const field of ["height", "current_weight", "goal", "training_history",
 }
 assert.ok(registrationFunction.includes("age, height, current_weight: weight"),
   "registration backend must save age and body metrics to the trainee profile");
-assert.ok(registrationFunction.includes('from("trainee_notes").insert'),
-  "registration backend must retain notes and preferred time slot in trainee notes");
+assert.ok(registrationFunction.includes('from("trainee_registration_requests")') && registrationFunction.includes("preferred_time_slot: preferredTimeSlot") && registrationFunction.includes("notes,"),
+  "registration backend must retain notes and preferred time slot in the registration request");
 assert.ok(hostHtml.includes(".select('id,trainee_id,full_name,phone,created_at,status"),
   "coach review query must include trainee_id for age lookup");
 assert.ok(hostHtml.includes("ageByTrainee.get(String(r.trainee_id))"),
