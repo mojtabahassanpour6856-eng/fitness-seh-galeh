@@ -93,6 +93,52 @@ try {
         host.style.visibility === "visible" && !!host.shadowRoot?.querySelector("button");
     }, { timeout: 20000 });
 
+    const installAuthStub = async () => page.evaluate(() => {
+      const state = { calls: [], session: null, role: null };
+      window.__authV2TestState = state;
+      window.AUTH_SUPABASE = {
+        auth: {
+          async signInWithPassword(input) {
+            state.calls.push({ method: "signInWithPassword", input });
+            const isTrainee = String(input.email || "").startsWith("trainee.") || !!input.phone;
+            state.role = isTrainee ? "trainee" : "coach";
+            const user = { id: isTrainee ? "test-trainee-user" : "test-coach-user", email: input.email || null };
+            state.session = { user, access_token: "mock-access-token", refresh_token: "mock-refresh-token" };
+            return { data: { user, session: state.session }, error: null };
+          },
+          async setSession(session) {
+            state.calls.push({ method: "setSession" });
+            state.session = { ...state.session, ...session };
+            return { data: { session: state.session }, error: null };
+          },
+          async getSession() {
+            state.calls.push({ method: "getSession" });
+            return { data: { session: state.session }, error: null };
+          },
+          async signOut() {
+            state.calls.push({ method: "signOut" });
+            state.session = null;
+            return { data: {}, error: null };
+          },
+        },
+        from(table) {
+          state.calls.push({ method: "from", table });
+          return { select() { return this; }, eq() { return this; },
+            async maybeSingle() { return { data: { role: state.role }, error: null }; } };
+        },
+      };
+      window.finishLogin = async user => {
+        state.calls.push({ method: "finishLogin", userId: user.id });
+        const screen = document.getElementById("authScreen");
+        const bar = document.getElementById("authUserBar");
+        const label = document.getElementById("authUserText");
+        if (screen) screen.style.display = "none";
+        document.body.classList.remove("locked");
+        if (bar) bar.style.display = "block";
+        if (label) label.textContent = state.role === "trainee" ? "شاگرد آزمایشی" : "مربی آزمایشی";
+      };
+    });
+    await installAuthStub();
     const host = page.locator("#seh-auth-v2-host");
     assert.equal(await host.isVisible(), true, "Auth V2 host must be visible");
     assert.equal(await page.locator("#authScreen .auth-card").count(), 0,
@@ -126,8 +172,12 @@ try {
     console.log("PASS: trainee successful adapter flow with isolated Supabase stub at " + viewport.width + "px.");
 
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.getElementById("seh-auth-v2-host")?.dataset.sehReady === "true",
-      { timeout: 20000 });
+    await page.waitForFunction(() => {
+      const host = document.getElementById("seh-auth-v2-host");
+      return !!host && host.dataset.sehReady !== "fallback" && host.style.visibility === "visible" &&
+        !!host.shadowRoot?.querySelector("button");
+    }, { timeout: 20000 });
+    await installAuthStub();
     const coachHost = page.locator("#seh-auth-v2-host");
     await coachHost.getByRole("button", { name: /ورود مربیان/ }).first().click();
     await coachHost.getByRole("heading", { name: "ورود مربیان" }).waitFor();
