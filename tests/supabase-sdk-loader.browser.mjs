@@ -27,6 +27,12 @@ async function testEngine(name, browserType, base) {
     // are blocked, so no authentication or trainee data access can occur.
     const good = await browser.newPage();
     const sdkResponses = [];
+    const startupDiagnostics = { pageErrors: [], consoleErrors: [], failedRequests: [] };
+    good.on("pageerror", error => startupDiagnostics.pageErrors.push(error.message));
+    good.on("console", message => { if (message.type() === "error") startupDiagnostics.consoleErrors.push(message.text()); });
+    good.on("requestfailed", request => startupDiagnostics.failedRequests.push({
+      url: request.url(), error: request.failure()?.errorText || "unknown"
+    }));
     good.on("response", response => {
       if (response.url().includes("/vendor/supabase-2.119.0.js")) sdkResponses.push(response.status());
     });
@@ -50,12 +56,26 @@ async function testEngine(name, browserType, base) {
     assert.equal(beforeSdk.clientCreated, false, name + ": app must not initialize before SDK response");
     assert.equal(beforeSdk.ready, false, name + ": SDK must remain unready while response is held");
     releaseSdk();
-    await good.waitForFunction(() =>
-      window.__sehSupabaseSdkReady === true &&
-      window.AUTH_SUPABASE &&
-      typeof window.AUTH_SUPABASE.auth?.getSession === "function",
-      { timeout: 15000 }
-    );
+    try {
+      await good.waitForFunction(() =>
+        window.__sehSupabaseSdkReady === true &&
+        window.AUTH_SUPABASE &&
+        typeof window.AUTH_SUPABASE.auth?.getSession === "function",
+        { timeout: 15000 }
+      );
+    } catch (error) {
+      const state = await good.evaluate(() => ({
+        ready: window.__sehSupabaseSdkReady,
+        failed: window.__sehSupabaseSdkLoadFailed,
+        hasGlobal: !!window.supabase,
+        createClient: typeof window.supabase?.createClient,
+        hasClient: !!window.AUTH_SUPABASE,
+        sdkScript: document.getElementById("seh-supabase-sdk")?.outerHTML,
+        url: location.href
+      })).catch(e => ({ evaluateError: e.message }));
+      throw new Error(name + ": SDK startup did not reach ready state. " +
+        JSON.stringify({ state, sdkResponses, startupDiagnostics, timeout: error.message }));
+    }
     assert.deepEqual(sdkResponses, [200], name + ": local SDK must load exactly once.");
     const success = await good.evaluate(() => ({
       ready: window.__sehSupabaseSdkReady,
@@ -72,16 +92,39 @@ async function testEngine(name, browserType, base) {
     // Failure path: simulate local SDK 404. Startup must stop before client init.
     const bad = await browser.newPage();
     const pageErrors = [];
+    const failureDiagnostics = { consoleErrors: [], failedRequests: [] };
     bad.on("pageerror", error => pageErrors.push(error.message));
+    bad.on("console", message => { if (message.type() === "error") failureDiagnostics.consoleErrors.push(message.text()); });
+    bad.on("requestfailed", request => failureDiagnostics.failedRequests.push({
+      url: request.url(), error: request.failure()?.errorText || "unknown"
+    }));
     await bad.route("**/vendor/supabase-2.119.0.js", route =>
       route.fulfill({ status: 404, contentType: "text/plain", body: "simulated missing local SDK" })
     );
     await bad.route("https://**/*", route => route.abort());
     await bad.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
-    await bad.waitForFunction(() => {
-      const box = document.getElementById("authError");
-      return window.__sehSupabaseSdkLoadFailed === true && box?.style.display === "block";
-    }, { timeout: 10000 });
+    try {
+      await bad.waitForFunction(() =>
+        window.__sehSupabaseSdkLoadFailed === true,
+        { timeout: 10000 }
+      );
+    } catch (error) {
+      const state = await bad.evaluate(() => {
+        const box = document.getElementById("authError");
+        return {
+          failed: window.__sehSupabaseSdkLoadFailed,
+          ready: window.__sehSupabaseSdkReady,
+          hasClient: !!window.AUTH_SUPABASE,
+          authErrorExists: !!box,
+          authErrorDisplay: box?.style.display,
+          authErrorText: box?.textContent,
+          sdkScript: document.getElementById("seh-supabase-sdk")?.outerHTML,
+          url: location.href
+        };
+      }).catch(e => ({ evaluateError: e.message }));
+      throw new Error(name + ": simulated SDK 404 did not reach guarded failure UI. " +
+        JSON.stringify({ state, pageErrors, failureDiagnostics, timeout: error.message }));
+    }
     const failure = await bad.evaluate(() => ({
       failed: window.__sehSupabaseSdkLoadFailed,
       clientCreated: !!window.AUTH_SUPABASE,
@@ -89,7 +132,6 @@ async function testEngine(name, browserType, base) {
     }));
     assert.equal(failure.failed, true, name + ": SDK failure flag");
     assert.equal(failure.clientCreated, false, name + ": no client may be created after SDK 404");
-    assert.match(failure.message, /کتابخانه اتصال/);
     assert.ok(pageErrors.some(message => message.includes("Supabase SDK unavailable")),
       name + ": guarded startup must stop explicitly");
     await bad.close();

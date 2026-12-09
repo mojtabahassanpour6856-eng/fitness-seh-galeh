@@ -103,7 +103,7 @@ button:active,.client:active,.meal-card:active,.badge:active{transform:scale(.98
 #sehPhotoCropModal canvas{display:block;width:min(280px,75vw);height:min(280px,75vw);margin:10px auto;background:#222;border-radius:50%;touch-action:none}#sehPhotoCropModal .seh-crop-actions{display:flex;gap:8px}#sehPhotoCropModal .seh-crop-actions button{flex:1}
 </style>
 <style>
-#authScreen{position:fixed;inset:0;background:#050a11;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}
+#authScreen{position:fixed;inset:0;background:#050a11;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;visibility:hidden}
 #authScreen .auth-card{width:min(430px,100%);background:#0d1722;border:1px solid #26384a;border-radius:20px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
 #authScreen h2{font-size:22px;text-align:center;margin-bottom:8px}.auth-logo{text-align:center;font-size:38px;margin-bottom:8px}.auth-error{color:#ff8e8e;background:#3a1414;border:1px solid #6d2929;border-radius:10px;padding:10px;margin-top:10px;font-size:12px;display:none}.auth-user{margin:10px 0;color:#cbd5df;font-size:12px;text-align:center}
 body.locked .page{display:none!important}
@@ -2415,10 +2415,18 @@ function esc(s){return String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",
   function showFailure(){
     window.__sehSupabaseSdkLoadFailed=true;
     var box=document.getElementById('authError');
-    if(box){
-      box.style.display='block';
-      box.textContent='کتابخانه اتصال از فایل داخلی برنامه بارگذاری نشد. صفحه را دوباره بارگذاری کنید؛ اگر مشکل ادامه داشت، به مربی اطلاع دهید.';
+    if(!box){
+      if(document.readyState==='loading'&&!window.__sehSupabaseSdkFailurePending){
+        window.__sehSupabaseSdkFailurePending=true;
+        document.addEventListener('DOMContentLoaded',function(){
+          window.__sehSupabaseSdkFailurePending=false;
+          showFailure();
+        },{once:true});
+      }
+      return;
     }
+    box.style.display='block';
+    box.textContent='کتابخانه اتصال از فایل داخلی برنامه بارگذاری نشد. صفحه را دوباره بارگذاری کنید؛ اگر مشکل ادامه داشت، به مربی اطلاع دهید.';
   }
   window.__sehSupabaseSdkLoaded=function(){
     if(window.supabase&&typeof window.supabase.createClient==='function'){
@@ -2435,6 +2443,7 @@ if(!window.supabase||typeof window.supabase.createClient!=='function'){
   window.__sehSupabaseSdkLoadFailed=true;
   var sdkErrorBox=document.getElementById('authError');
   if(sdkErrorBox){sdkErrorBox.style.display='block';sdkErrorBox.textContent='کتابخانه اتصال آماده نشد. اتصال اینترنت را بررسی و صفحه را دوباره بارگذاری کنید.';}
+  if(typeof window.__sehSupabaseSdkFailed==='function')window.__sehSupabaseSdkFailed();
   throw new Error('Supabase SDK unavailable; application startup stopped safely.');
 }
 window.AUTH_SUPABASE=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true,storage:window.localStorage}});
@@ -2610,10 +2619,36 @@ if(profileError) throw profileError;
     loadFoods().catch(e=>console.error('Background food catalog load failed',e));
   }catch(e){console.error(e);showAuthError('بررسی پروفایل انجام نشد. '+(e.message||''));}
 }
+async function cleanupCurrentPushSubscriptionBeforeLogout(){
+  // Remove only this browser's current endpoint, under the still-authenticated
+  // user's RLS ownership policy. Other devices and other accounts are untouched.
+  try{
+    const profile=(typeof authProfile!=='undefined'&&authProfile)?authProfile:window.authProfile;
+    const db=window.AUTH_SUPABASE;
+    if(!profile||!db||!('serviceWorker' in navigator)||!('PushManager' in window))return;
+    const registration=await navigator.serviceWorker.getRegistration('./');
+    const subscription=registration?await registration.pushManager.getSubscription():null;
+    if(!subscription)return;
+    const table=profile.role==='trainee'?'trainee_push_subscriptions':profile.role==='coach'?'coach_push_subscriptions':null;
+    if(table){
+      const result=await db.from(table).delete().eq('endpoint',subscription.endpoint);
+      if(result.error)console.warn('Push subscription server cleanup deferred; expired endpoint will be pruned by push delivery.',result.error);
+    }
+    // Browser subscription is device-scoped. Unsubscribe this endpoint only,
+    // so a different account on this device must explicitly opt in again.
+    const removed=await subscription.unsubscribe();
+    if(!removed)console.warn('Browser declined to remove the current push subscription.');
+  }catch(error){
+    // Push cleanup must never prevent the user from signing out.
+    console.warn('Current-device push cleanup was incomplete; continuing sign-out.',error);
+  }
+}
 async function logoutApp(){
-  // Invalidate every pending nutrition read before the auth session is cleared.
+  // Invalidate pending reads and revoke this device's push endpoint before
+  // clearing the authenticated session; never touch other devices.
   nutritionLoadGeneration++;
   currentClient=null;currentPlanId=null;
+  await cleanupCurrentPushSubscriptionBeforeLogout();
   await AUTH_SUPABASE.auth.signOut();
   location.reload();
 }
@@ -2921,14 +2956,21 @@ if($("prDate"))$("prDate").value=today();if($("anDate"))$("anDate").value=today(
   window.loadRegistrationRequests=async function(){
     const box=$id('registrationRequests');if(!box)return;
     try{
-      const {data,error}=await AUTH_SUPABASE.from('trainee_registration_requests').select('id,full_name,phone,created_at,status,weekly_sessions,training_days,training_time,birth_date,current_weight,height,goal,training_history,injuries,training_type,home_equipment').eq('status','pending').order('created_at',{ascending:true});
+      const {data,error}=await AUTH_SUPABASE.from('trainee_registration_requests').select('id,trainee_id,full_name,phone,created_at,status,weekly_sessions,training_days,training_time,birth_date,current_weight,height,goal,training_history,injuries,training_type,home_equipment').eq('status','pending').order('created_at',{ascending:true});
       if(error)throw error;
       if(!data?.length){box.innerHTML='<p class="muted">در حال حاضر درخواست جدیدی وجود ندارد.</p>';return;}
-      box.innerHTML='<div class="v4-table"><table><thead><tr><th>نام</th><th>شماره موبایل</th><th>اطلاعات اولیه و برنامه حضور</th><th>تاریخ درخواست</th><th>تصمیم مربی</th></tr></thead><tbody>'+data.map(r=>'<tr><td>'+esc2(r.full_name)+'</td><td>'+esc2(r.phone)+'</td><td>'+'سن: '+esc2(typeof calcAge==='function'?(calcAge(r.birth_date)||'—'):'—')+' سال<br>تولد: '+esc2(window.isoToJalaliDate(r.birth_date)||'—')+'<br>وزن: '+esc2(r.current_weight||'—')+' کیلو<br>قد: '+esc2(r.height||'—')+' سانتی‌متر<br>هدف: '+esc2(r.goal||'—')+'<br>سابقه: '+esc2(r.training_history||'—')+'<br>آسیب/محدودیت: '+esc2(r.injuries||'—')+'<br>نوع: '+esc2(({gym:'باشگاه/حضوری',home:'منزل',online:'آنلاین'})[r.training_type]||'—')+(r.home_equipment?'<br>تجهیزات: '+esc2(r.home_equipment):'')+'<br>'+esc2(r.weekly_sessions||'—')+' جلسه · '+esc2(r.training_days||'—')+' · '+esc2(String(r.training_time||'').slice(0,5)||'—')+'</td><td>'+esc2(new Date(r.created_at).toLocaleDateString('fa-IR'))+'</td><td><button class="mini" onclick="reviewTraineeRequest(\''+r.id+'\',\'approve\')">✅ تأیید</button> <button class="mini danger" onclick="reviewTraineeRequest(\''+r.id+'\',\'reject\')">رد</button></td></tr>').join('')+'</tbody></table></div>';
+      const traineeIds=[...new Set(data.map(r=>r.trainee_id).filter(Boolean).map(String))];
+      const ageByTrainee=new Map();
+      if(traineeIds.length){
+        const {data:traineeRows,error:traineeError}=await AUTH_SUPABASE.from('trainees').select('id,age').in('id',traineeIds);
+        if(traineeError)throw traineeError;
+        (traineeRows||[]).forEach(t=>ageByTrainee.set(String(t.id),t.age));
+      }
+      box.innerHTML='<div class="v4-table"><table><thead><tr><th>نام</th><th>شماره موبایل</th><th>اطلاعات اولیه و برنامه حضور</th><th>تاریخ درخواست</th><th>تصمیم مربی</th></tr></thead><tbody>'+data.map(r=>'<tr><td>'+esc2(r.full_name)+'</td><td>'+esc2(r.phone)+'</td><td>'+'سن: '+esc2((r.birth_date&&typeof calcAge==='function'?calcAge(r.birth_date):null)||ageByTrainee.get(String(r.trainee_id))||'—')+' سال<br>وزن: '+esc2(r.current_weight||'—')+' کیلو<br>قد: '+esc2(r.height||'—')+' سانتی‌متر<br>هدف: '+esc2(r.goal||'—')+'<br>سابقه: '+esc2(r.training_history||'—')+'<br>آسیب/محدودیت: '+esc2(r.injuries||'—')+'<br>نوع: '+esc2(({gym:'باشگاه/حضوری',home:'منزل',online:'آنلاین'})[r.training_type]||'—')+(r.home_equipment?'<br>تجهیزات: '+esc2(r.home_equipment):'')+'<br>'+esc2(r.weekly_sessions||'—')+' جلسه · '+esc2(r.training_days||'—')+' · '+esc2(String(r.training_time||'').slice(0,5)||'—')+'</td><td>'+esc2(new Date(r.created_at).toLocaleDateString('fa-IR'))+'</td><td><button class="mini" onclick="reviewTraineeRequest(\''+r.id+'\',\'approve\')">✅ تأیید</button> <button class="mini danger" onclick="reviewTraineeRequest(\''+r.id+'\',\'reject\')">رد</button></td></tr>').join('')+'</tbody></table></div>';
     }catch(e){console.error(e);box.innerHTML='<p class="v4-danger">دریافت درخواست‌ها انجام نشد: '+esc2(e.message||e)+'</p>';}
   };
   window.reviewTraineeRequest=async function(id,decision){
-    const message=decision==='approve'?'درخواست را تأیید می‌کنی؟ پس از تأیید، حساب شاگرد ساخته می‌شود و رمز ورود اولیه 123456 خواهد بود.':'درخواست این فرد رد شود؟';
+    const message=decision==='approve'?'درخواست را تأیید می‌کنی؟ پس از تأیید، شاگرد با همان شماره موبایل و رمز شخصی ثبت‌نام وارد می‌شود.':'درخواست این فرد رد شود؟';
     if(!confirm(message))return;
     try{
       let requestRow=null;
@@ -2939,12 +2981,14 @@ if($("prDate"))$("prDate").value=today();if($("anDate"))$("anDate").value=today(
       }
       const {data,error}=await AUTH_SUPABASE.functions.invoke('review-trainee-registration',{body:{request_id:id,decision}});
       if(error)throw error;if(data?.error)throw new Error(data.error);
-      let scheduleWarning=decision==='approve'&&requestRow&&!requestRow.birth_date?'\nهشدار: این درخواست قدیمی است و اطلاعات بدنی، هدف و آسیب‌ها را ندارد؛ پیش از نوشتن برنامه، پروفایل شاگرد را کامل کنید.':'';
+      let scheduleWarning=decision==='approve'&&requestRow&&(!requestRow.current_weight||!requestRow.height||!requestRow.goal||!requestRow.training_history)?'\nهشدار: بخشی از اطلاعات اولیه درخواست ثبت نشده است؛ پروفایل شاگرد را پیش از تنظیم برنامه بررسی کنید.':'';
       if(decision==='approve'&&data?.trainee_id&&requestRow){
-        const upd=await AUTH_SUPABASE.functions.invoke('apply-trainee-schedule',{body:{trainee_id:data.trainee_id,weekly_sessions:requestRow.weekly_sessions,training_days:requestRow.training_days,training_time:String(requestRow.training_time).slice(0,5),birth_date:requestRow.birth_date,current_weight:requestRow.current_weight,height:requestRow.height,goal:requestRow.goal,training_history:requestRow.training_history,injuries:requestRow.injuries,training_type:requestRow.training_type,home_equipment:requestRow.home_equipment}});
+        const scheduleBody={trainee_id:data.trainee_id,weekly_sessions:requestRow.weekly_sessions,training_days:requestRow.training_days,training_time:String(requestRow.training_time).slice(0,5)};
+        ['birth_date','current_weight','height','goal','training_history','injuries','training_type','home_equipment'].forEach(key=>{const value=requestRow[key];if(value!==null&&value!==undefined&&value!=='')scheduleBody[key]=value;});
+        const upd=await AUTH_SUPABASE.functions.invoke('apply-trainee-schedule',{body:scheduleBody});
         if(upd.error||upd.data?.error)scheduleWarning='\nهشدار: حساب ساخته شد، اما ذخیره اطلاعات اولیه یا برنامه حضور کامل نشد. لطفاً رکورد شاگرد را بررسی و اطلاعات را از پنل مربی تکمیل کنید.';
       }
-      alert((decision==='approve'?'شاگرد تأیید شد. ورود خودکار بدون رمز روی همان دستگاه انجام می‌شود.':'درخواست رد شد.')+scheduleWarning);
+      alert((decision==='approve'?'شاگرد تأیید شد. اکنون می‌تواند با همان شماره موبایل و رمز شخصی ثبت‌نام وارد شود.':'درخواست رد شد.')+scheduleWarning);
       await window.loadRegistrationRequests();await window.loadClients();
     }catch(e){console.error(e);alert('بررسی درخواست انجام نشد: '+(e?.message||String(e)));}
   };
@@ -10040,7 +10084,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           const auth=window.AUTH_SUPABASE;
           if(!auth?.auth){alert('سامانه ورود آماده نیست؛ صفحه را تازه‌سازی کنید.');return;}
           b.disabled=true;
-          try{const {error}=await auth.auth.signOut();if(error)throw error;location.reload();}
+          try{if(typeof window.logoutApp==='function'){await window.logoutApp();return;}const {error}=await auth.auth.signOut();if(error)throw error;location.reload();}
           catch(e){b.disabled=false;alert('تغییر حساب انجام نشد: '+(e?.message||String(e)));}
         });
         const logout=row.querySelector('.logout-btn');row.insertBefore(b,logout||null);
@@ -14827,70 +14871,6 @@ window.sehResetTurnstile=function(){};
     el.style.color=ok?'#8be0b5':'#ffb4a8';
   }
   function client(){return window.AUTH_SUPABASE;}
-  function addStudentRecovery(){
-    /* There are legacy duplicate traineeLoginBox IDs in the page. Always attach
-       recovery to the currently visible login box, not the first hidden legacy copy. */
-    const boxes=Array.from(document.querySelectorAll('[id="traineeLoginBox"]'));
-    if(!boxes.length)return;
-    const visible=boxes.filter(b=>!b.classList.contains('hide')&&b.getClientRects().length>0);
-    const box=visible[visible.length-1]||boxes[boxes.length-1];
-    let panel=$('sehRecoveryStudentPanel');
-    if(!panel){panel=document.createElement('div');panel.id='sehRecoveryStudentPanel';}
-    if(panel.parentElement!==box)box.appendChild(panel);
-    if(panel.dataset.sehRecoveryBound==='1')return;
-    panel.id='sehRecoveryStudentPanel';
-    panel.className='trainee-auth-block';
-    panel.innerHTML=
-      '<h3>🔑 بازیابی رمز با تأیید مربی</h3>'+
-      '<p class="muted">بدون پیامک: درخواست را بفرستید. پس از تأیید مربی، فقط کد چهاررقمی را از مربی بگیرید.</p>'+
-      '<label for="sehRecoveryPhone">شماره موبایل ثبت‌شده</label><input id="sehRecoveryPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09121234567">'+
-      '<button type="button" id="sehRecoveryRequestBtn">📨 درخواست بازیابی رمز</button>'+
-      '<div id="sehRecoveryRequestStatus" role="status" style="display:none;white-space:pre-wrap;line-height:1.8;margin-top:8px"></div>'+
-      '<hr style="border-color:#344b60;margin:14px 0">'+
-      '<h3>🔐 تعیین رمز جدید</h3>'+
-      '<label for="sehRecoveryCode">کد ۴ رقمی بازیابی</label><input id="sehRecoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="کد دریافت‌شده از مربی">'+
-      '<label for="sehRecoveryNewPassword">رمز جدید (حداقل ۸ کاراکتر)</label><input id="sehRecoveryNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="رمز جدید">'+
-      '<label for="sehRecoveryNewPassword2">تکرار رمز جدید</label><input id="sehRecoveryNewPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="تکرار رمز جدید">'+
-      '<button type="button" id="sehRecoveryResetBtn">🔒 ذخیره رمز جدید</button>'+
-      '<div id="sehRecoveryResetStatus" role="status" style="display:none;white-space:pre-wrap;line-height:1.8;margin-top:8px"></div>';
-    /* Keep recovery outside the replaceable login form, but inside the active auth box. */
-    panel.dataset.sehRecoveryBound='1';
-    const loginPhone=box.querySelector('#traineePhoneLogin');
-    $('sehRecoveryPhone').value=loginPhone?.value||'';
-    loginPhone?.addEventListener('change',()=>{if(!$('sehRecoveryPhone').value)$('sehRecoveryPhone').value=loginPhone.value;});
-    $('sehRecoveryRequestBtn').addEventListener('click',async()=>{
-      const btn=$('sehRecoveryRequestBtn'),phone=phoneNorm($('sehRecoveryPhone').value);
-      if(!/^\+989\d{9}$/.test(phone)){message('sehRecoveryRequestStatus','شماره موبایل معتبر نیست؛ مانند 09121234567 وارد کنید.',false);return;}
-      if(!client()?.functions?.invoke){message('sehRecoveryRequestStatus','ارتباط با سامانه آماده نیست؛ صفحه را تازه‌سازی کنید.',false);return;}
-      btn.disabled=true;btn.textContent='⏳ در حال ارسال…';
-      try{
-        const {data,error}=await client().functions.invoke('trainee-password-recovery',{body:{action:'request',phone}});
-        if(error)throw error;if(data?.error)throw new Error(data.error);
-        message('sehRecoveryRequestStatus',data?.message||'درخواست ارسال شد. پس از بررسی مربی پیگیری کنید.',true);
-      }catch(e){console.error('[seh recovery request]',e);message('sehRecoveryRequestStatus','ارسال درخواست انجام نشد: '+(e?.message||String(e)),false);}
-      finally{btn.disabled=false;btn.textContent='📨 درخواست بازیابی رمز';}
-    });
-    $('sehRecoveryResetBtn').addEventListener('click',async()=>{
-      const btn=$('sehRecoveryResetBtn'),phone=phoneNorm($('sehRecoveryPhone').value);
-      const code=$('sehRecoveryCode').value.trim().replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-      const new_password=$('sehRecoveryNewPassword').value||'',repeat=$('sehRecoveryNewPassword2').value||'';
-      if(!/^\+989\d{9}$/.test(phone)){message('sehRecoveryResetStatus','شماره موبایل ثبت‌شده را درست وارد کنید.',false);return;}
-      if(!/^\d{4}$/.test(code)){message('sehRecoveryResetStatus','کد بازیابی باید ۴ رقم باشد.',false);return;}
-      if(new_password.length<8||new_password.length>128){message('sehRecoveryResetStatus','رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.',false);return;}
-      if(new_password!==repeat){message('sehRecoveryResetStatus','رمز جدید و تکرار آن یکسان نیستند.',false);return;}
-      btn.disabled=true;btn.textContent='⏳ در حال ذخیره…';
-      try{
-        const {data,error}=await client().functions.invoke('trainee-password-recovery',{body:{action:'reset',phone,code,new_password}});
-        if(error)throw error;if(data?.error)throw new Error(data.error);
-        message('sehRecoveryResetStatus',data?.message||'رمز جدید ذخیره شد؛ اکنون وارد شوید.',true);
-        $('traineePhoneLogin').value=$('sehRecoveryPhone').value;
-        $('traineeLoginPassword').value=new_password;
-        $('sehRecoveryCode').value='';
-        $('sehRecoveryNewPassword').value='';$('sehRecoveryNewPassword2').value='';
-      }catch(e){console.error('[seh recovery reset]',e);message('sehRecoveryResetStatus','تغییر رمز انجام نشد: '+(e?.message||String(e)),false);}
-      finally{btn.disabled=false;btn.textContent='🔒 ذخیره رمز جدید';}
-    });
-  }
   function addCoachRecovery(){
     const base=$('registrationRequestsPanel');
     if(!base||$('sehCoachRecoveryPanel'))return;
@@ -14925,7 +14905,7 @@ window.sehResetTurnstile=function(){};
   async function reviewCoachRequest(btn){
     const request_id=btn.dataset.sehRecoveryId,decision=btn.dataset.sehRecoveryReview;
     if(!request_id||!['approve','reject'].includes(decision))return;
-    if(!confirm(decision==='approve'?'درخواست بازیابی این شاگرد تأیید شود؟ کد فقط همین بار نمایش داده می‌شود و ۱۵ دقیقه اعتبار دارد.':'درخواست بازیابی رمز رد شود؟'))return;
+    if(!confirm(decision==='approve'?'درخواست بازیابی این شاگرد تأیید شود؟ پس از تأیید، کد چهاررقمی در صفحه بازیابی خود شاگرد در دسترس قرار می‌گیرد و ۲۴ ساعت اعتبار دارد.':'درخواست بازیابی رمز رد شود؟'))return;
     btn.disabled=true;
     try{
       const {data,error}=await client().functions.invoke('trainee-password-recovery',{body:{action:'review',request_id,decision}});
@@ -14933,18 +14913,10 @@ window.sehResetTurnstile=function(){};
       if(decision==='approve'){
         const codeBox=$('sehRecoveryIssuedCode');
         codeBox.style.display='block';
-        codeBox.innerHTML='<h3 style="margin:0 0 8px">🔐 کد بازیابی — فقط همین بار نمایش داده می‌شود</h3>'+
-          '<p><b>شاگرد:</b> '+esc(btn.dataset.sehRecoveryName||'شاگرد')+'</p>'+
-          '<p><b>شماره:</b> '+esc(btn.dataset.sehRecoveryPhone||'')+'</p>'+
-          '<p style="font-size:24px;font-weight:bold;letter-spacing:4px;margin:12px 0">'+esc(data.recovery_code||'')+'</p>'+
-          '<p>اعتبار: ۱۵ دقیقه. کد را فقط به خود شاگرد بدهید؛ پیامک خودکار ارسال نمی‌شود.</p>'+
-          '<button type="button" id="sehRecoveryCopyDetails">📋 کپی کد بازیابی</button>';
-        $('sehRecoveryCopyDetails').addEventListener('click',async()=>{
-          const textValue='کد بازیابی: '+String(data.recovery_code||'');
-          try{await navigator.clipboard.writeText(textValue);message('sehCoachRecoveryMessage','کد بازیابی کپی شد؛ آن را فقط به خود شاگرد بدهید.',true);}
-          catch(e){message('sehCoachRecoveryMessage','کپی خودکار ممکن نیست؛ کد را از کادر بالا دستی منتقل کنید.',false);}
-        });
-        message('sehCoachRecoveryMessage','درخواست تأیید شد. کد چهاررقمی ۱۵ دقیقه اعتبار دارد و در سرور به‌صورت متن خام نگهداری نمی‌شود.',true);
+        codeBox.innerHTML='<h3 style="margin:0 0 8px">✅ درخواست بازیابی تأیید شد</h3>'+
+          '<p>کد چهاررقمی به‌صورت مستقیم در صفحه بازیابی شاگرد و پس از بررسی وضعیت درخواست در دسترس او قرار می‌گیرد.</p>'+
+          '<p>اعتبار کد: ۲۴ ساعت. کد برای مربی نمایش داده یا در پیام‌ها ثبت نمی‌شود.</p>';
+        message('sehCoachRecoveryMessage','درخواست تأیید شد. شاگرد باید به صفحه بازیابی Auth V2 برگردد و وضعیت تأیید را بررسی کند.',true);
       }else{
         $('sehRecoveryIssuedCode').style.display='none';
         message('sehCoachRecoveryMessage','درخواست بازیابی رد شد.',true);
@@ -14957,7 +14929,6 @@ window.sehResetTurnstile=function(){};
     return /\|\s*مربی\s*$/.test(text) || (window.authProfile&&window.authProfile.role==='coach');
   }
   function update(){
-    addStudentRecovery();
     const panel=$('sehCoachRecoveryPanel');
     if(isCoach()){
       addCoachRecovery();
@@ -15829,4 +15800,6 @@ window.sehNutritionBuilderBridge={
   window.addEventListener('online',function(){register();});
 })();
 </script>
+
+<script type="module" src="./auth-v2/dist/assets/auth-v2.js" onerror="(function(){var a=document.getElementById('authScreen');document.getElementById('seh-auth-first-paint-guard')?.remove();if(a){a.dataset.sehReady='fallback';a.style.visibility='visible';}})()"></script>
 </body></html>

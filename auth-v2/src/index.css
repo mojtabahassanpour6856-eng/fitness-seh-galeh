@@ -1,0 +1,106 @@
+@import "@fontsource/vazirmatn/400.css";
+@import "@fontsource/vazirmatn/500.css";
+@import "@fontsource/vazirmatn/600.css";
+@import "@fontsource/vazirmatn/700.css";
+@import "@fontsource/vazirmatn/800.css";
+@import "tailwindcss";
+
+:root {
+  --fsg-bg-canvas: #09090b;
+  --fsg-bg-surface: #121216;
+  --fsg-bg-elevated: #18181d;
+  --fsg-border-subtle: rgba(255, 255, 255, 0.09);
+  --fsg-border-gold: rgba(212, 175, 55, 0.35);
+  --fsg-gold-primary: #d4af37;
+  --fsg-gold-hover: #e2c15a;
+  --fsg-gold-muted: #a8892c;
+  --fsg-text-primary: #f4f4f5;
+  --fsg-text-secondary: #a1a1aa;
+  --fsg-text-muted: #71717a;
+}
+
+@layer base {
+  html {
+    font-family: "Vazirmatn", Tahoma, Arial, sans-serif;
+    direction: rtl;
+    background-color: var(--fsg-bg-canvas);
+    color: var(--fsg-text-primary);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background-color: var(--fsg-bg-canvas);
+    color: var(--fsg-text-primary);
+  }
+
+  input,
+  button,
+  textarea,
+  select {
+    font-family: inherit;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes fsgFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fsg-screen-enter {
+  animation: fsgFadeSlideIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fsg-screen-enter {
+    animation: none;
+  }
+}
+
+/* Shadow DOM compatibility fallback:
+   Tailwind v4's registered custom properties can fail to initialize in some
+   embedded Android WebViews. Keep the visual frame and gradient utilities
+   deterministic without changing component markup or auth behavior. */
+.border { border-style: solid !important; }
+.border-t { border-top-style: solid !important; }
+.border-b { border-bottom-style: solid !important; }
+.border-x { border-inline-style: solid !important; }
+.border-y { border-block-style: solid !important; }
+.divide-x > :not(:last-child) { border-inline-end-style: solid !important; }
+.divide-y > :not(:last-child) { border-bottom-style: solid !important; }
+
+.bg-gradient-to-b {
+  background-image: linear-gradient(
+    to bottom,
+    var(--tw-gradient-from, transparent),
+    var(--tw-gradient-via, transparent),
+    var(--tw-gradient-to, transparent)
+  ) !important;
+}
+.bg-gradient-to-br {
+  background-image: linear-gradient(
+    to bottom right,
+    var(--tw-gradient-from, transparent),
+    var(--tw-gradient-via, transparent),
+    var(--tw-gradient-to, transparent)
+  ) !important;
+}
+.bg-gradient-to-t {
+  background-image: linear-gradient(
+    to top,
+    var(--tw-gradient-from, transparent),
+    var(--tw-gradient-via, transparent),
+    var(--tw-gradient-to, transparent)
+  ) !important;
+}

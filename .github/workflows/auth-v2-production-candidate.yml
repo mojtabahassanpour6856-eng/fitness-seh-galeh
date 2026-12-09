@@ -1,0 +1,126 @@
+name: Auth V2 production candidate checks
+concurrency:
+  group: auth-v2-candidate-${{ github.ref }}
+  cancel-in-progress: false
+on:
+  push:
+    branches:
+      - integration/auth-v2-production-candidate-20261208
+      - integration/auth-v2-login-only-20261208
+      - integration/auth-v2-clean-release-20261209
+    paths:
+      - 'auth-v2/src/**'
+      - 'auth-v2/tests/**'
+      - 'index.html'
+      - 'sw.js'
+      - 'auth-v2/index.html'
+      - 'auth-v2/package.json'
+      - 'auth-v2/package-lock.json'
+      - 'auth-v2/vite.config.ts'
+      - 'supabase/functions/trainee-registration-request/**'
+      - 'supabase/functions/trainee-password-recovery-preauth/**'
+      - 'supabase/functions/trainee-password-recovery/**'
+      - '.github/workflows/auth-v2-production-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    # Manual runs and write-capable builds are restricted to isolated candidate branches.
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: auth-v2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: auth-v2/package-lock.json
+      - name: Install Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check registration Edge Function
+        run: deno check ../supabase/functions/trainee-registration-request/index.ts
+      - name: Type-check pre-auth recovery Edge Function
+        run: deno check ../supabase/functions/trainee-password-recovery-preauth/index.ts
+      - name: Type-check coach and legacy recovery Edge Function candidate
+        run: deno check ../supabase/functions/trainee-password-recovery/index.ts
+      - name: Install locked dependencies
+        run: npm ci --legacy-peer-deps
+      - name: TypeScript check
+        run: npm run lint
+      - name: Vite production build
+        run: npm run build
+      - name: Create stable embedded JavaScript entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          JS="$(find dist/assets -maxdepth 1 -type f -name '*.js' -print -quit)"
+          CSS="$(find dist/assets -maxdepth 1 -type f -name '*.css' -print -quit)"
+          test -n "$JS" && test -n "$CSS"
+          cp "$JS" dist/assets/auth-v2.js
+          echo "Generated stable entry and stylesheet."
+      - name: Verify candidate app shell wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fq '#authScreen{position:fixed;inset:0;background:#050a11;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;visibility:hidden}' ../index.html
+          grep -Fq './auth-v2/dist/assets/auth-v2.js' ../index.html
+          grep -Fq 'seh-auth-v2-host' dist/assets/auth-v2.js
+          echo "Candidate app shell points to the built Auth V2 entry."
+      - name: Verify relocatable embedded bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          JS="dist/assets/auth-v2.js"
+          test -s "$JS"
+          grep -Fq "seh-auth-v2-host" "$JS"
+          grep -Fq "AUTH_SUPABASE" "$JS"
+          grep -Fq ".css" "$JS"
+          test "$(find dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
+          test "$(find dist/assets -maxdepth 1 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' -o -name '*.svg' \) | wc -l)" -ge 2
+          if grep -Fq '"/assets/' "$JS" || grep -Fq "'/assets/" "$JS" || grep -Fq 'url(/assets/' "$JS"; then
+            echo "Unexpected root-relative asset URL found in bundle."
+            exit 1
+          fi
+          while IFS= read -r asset; do
+            if ! grep -Fq "'auth-v2/dist/assets/$asset'" ../sw.js; then
+              echo "Service worker cache is missing Auth V2 asset: $asset"
+              exit 1
+            fi
+          done < <(find dist/assets -maxdepth 1 -type f -printf '%f\\n')
+          echo "Service worker precache includes every built Auth V2 asset."
+          echo "Relocatable Auth V2 bundle verified."
+      - name: Install isolated browser test runtime
+        run: |
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright
+          npx playwright install --with-deps chromium
+      - name: Test embedded Auth V2 in Chromium without external services
+        run: node tests/auth-v2-embedded.browser.mjs
+      - name: Commit embedded bundle to isolated candidate branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "${GITHUB_REF_NAME}" in
+            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209) ;;
+            *) echo "Refusing to write generated bundles outside isolated candidate branches."; exit 1 ;;
+          esac
+          git -C .. config user.name "github-actions[bot]"
+          git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C .. add -f auth-v2/dist
+          if git -C .. diff --cached --quiet; then
+            echo "No bundle changes."
+          else
+            git -C .. commit -m "Build embedded Auth V2 bundle for production candidate"
+            git -C .. fetch origin "${GITHUB_REF_NAME}"
+            git -C .. rebase "origin/${GITHUB_REF_NAME}"
+            git -C .. push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

@@ -3,8 +3,44 @@
  */
 'use strict';
 
-const SHELL_CACHE_NAME = 'seh-shell-v18';
+const SHELL_CACHE_NAME = 'seh-shell-v21';
 const SHELL_ASSETS = [
+  'auth-v2/dist/assets/auth-v2.js',
+  'auth-v2/dist/assets/coach_entry_1796475961756-DmgxjdzQ.jpg',
+  'auth-v2/dist/assets/icon-BP0j2_RN.svg',
+  'auth-v2/dist/assets/index-CXDNS5N8.js',
+  'auth-v2/dist/assets/index-Cml5tMHB.css',
+  'auth-v2/dist/assets/trainee_entry_1796475961687-Dfi2GZ6U.jpg',
+  'auth-v2/dist/assets/vazirmatn-arabic-400-normal-C4W5XURk.woff',
+  'auth-v2/dist/assets/vazirmatn-arabic-400-normal-DMZFCm7K.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-500-normal-C_lbnnKa.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-500-normal-Dqq3-xo3.woff',
+  'auth-v2/dist/assets/vazirmatn-arabic-600-normal-CPKvAnd1.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-600-normal-CWYTfCgi.woff',
+  'auth-v2/dist/assets/vazirmatn-arabic-700-normal-B5nPuCFv.woff',
+  'auth-v2/dist/assets/vazirmatn-arabic-700-normal-Dge_DOjm.woff2',
+  'auth-v2/dist/assets/vazirmatn-arabic-800-normal-BH12s3-y.woff',
+  'auth-v2/dist/assets/vazirmatn-arabic-800-normal-Bwnt96zj.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-400-normal-BT_DHTc7.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-400-normal-GKyMcI03.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-500-normal-6zZzgpg4.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-500-normal-Bg_BALlD.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-600-normal-BxJiDPKT.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-600-normal-D-zF-Oec.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-700-normal-9BlbvDRV.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-700-normal-DrB0PBU6.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-800-normal-e0EQwLmk.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-800-normal-fM8Xz9cI.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-400-normal-BdGhO0lm.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-400-normal-DPxMaNjI.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-500-normal-4XgegWYb.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-500-normal-CgxvvVrG.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-600-normal-CyxCUfFz.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-600-normal-Di8rk35l.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-700-normal-BfoXmNMx.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-700-normal-DMYLqBto.woff',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-800-normal-BzH3Tiwu.woff2',
+  'auth-v2/dist/assets/vazirmatn-latin-ext-800-normal-HbVXW2Kv.woff',
   'index.html',
   'manifest.json',
   'icon.svg',
@@ -18,7 +54,7 @@ const SHELL_ASSETS = [
   'top-genesis-pdf-parser.js',
   'top-genesis-csv-parser.js',
   'top-genesis-publication.js',
-  'top-genesis-archive.js'
+  'top-genesis-archive.js',
 ];
 const SHELL_ASSET_PATHS = new Set(SHELL_ASSETS);
 const APP_SCOPE = new URL(self.registration.scope);
