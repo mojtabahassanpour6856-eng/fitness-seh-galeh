@@ -62,8 +62,8 @@ try {
     assert.equal(await host.locator('input[type="password"]').count(), 1,
       "trainee screen must expose password input");
     await host.getByRole("button", { name: "ورود", exact: true }).click();
-    await host.getByRole("alert").waitFor();
-    assert.ok((await host.getByRole("alert").innerText()).trim().length > 0,
+    await host.getByRole("alert").first().waitFor();
+    assert.ok((await host.getByRole("alert").first().innerText()).trim().length > 0,
       "empty trainee submission must show validation feedback");
 
     await host.getByRole("button", { name: "بازگشت به صفحه اصلی ورود" }).click();
@@ -75,7 +75,7 @@ try {
     assert.equal(await host.locator('input[type="password"]').count(), 1,
       "coach screen must expose password input");
     await host.getByRole("button", { name: "ورود مربی", exact: true }).click();
-    await host.getByRole("alert").waitFor();
+    await host.getByRole("alert").first().waitFor();
 
     assert.deepEqual(diagnostics.pageErrors, [],
       "no uncaught page errors: " + JSON.stringify(diagnostics));
