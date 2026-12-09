@@ -7,6 +7,7 @@ on:
     branches:
       - integration/auth-v2-production-candidate-20261208
       - integration/auth-v2-login-only-20261208
+      - integration/auth-v2-clean-release-20261209
     paths:
       - 'auth-v2/src/**'
       - 'auth-v2/tests/**'
@@ -26,7 +27,7 @@ permissions:
 jobs:
   verify:
     # Manual runs and write-capable builds are restricted to isolated candidate branches.
-    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || github.ref_name == 'integration/auth-v2-login-only-20261208'
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -109,7 +110,7 @@ jobs:
         run: |
           set -euo pipefail
           case "${GITHUB_REF_NAME}" in
-            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208) ;;
+            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209) ;;
             *) echo "Refusing to write generated bundles outside isolated candidate branches."; exit 1 ;;
           esac
           git -C .. config user.name "github-actions[bot]"
