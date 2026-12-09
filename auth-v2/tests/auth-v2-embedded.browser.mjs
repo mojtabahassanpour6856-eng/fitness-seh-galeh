@@ -226,7 +226,7 @@ try {
       "invalid credentials must never reach finishLogin");
     console.log("PASS: invalid credentials are rejected without dashboard handoff.");
 
-    const sessionCalls = await runTraineeFailureScenario("session-failure", "ذخیره نشست شاگرد ناموفق بود", 1);
+    const sessionCalls = await runTraineeFailureScenario("session-failure", "mock session persistence failure", 1);
     assert.equal(sessionCalls.some(x => x.method === "finishLogin"), false,
       "session persistence failure must never reach finishLogin");
     console.log("PASS: session persistence failure blocks dashboard handoff.");
