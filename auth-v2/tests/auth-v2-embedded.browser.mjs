@@ -71,6 +71,53 @@ assert.ok(hostHtml.includes("c.approval_status && c.approval_status!=='active'")
   "pending trainee accounts must be blocked from the trainee dashboard");
 console.log("PASS: alias-email registration, trainee login, legacy compatibility, and approval gate are aligned.");
 
+const recoveryAdapter = fs.readFileSync(
+  path.join(root, "auth-v2/src/services/productionAuthAdapter.ts"), "utf8"
+);
+const recoveryScreen = fs.readFileSync(
+  path.join(root, "auth-v2/src/components/auth/TraineeRecoveryScreen.tsx"), "utf8"
+);
+const recoveryFunction = fs.readFileSync(
+  path.join(root, "supabase/functions/trainee-password-recovery-preauth/index.ts"), "utf8"
+);
+assert.ok(recoveryAdapter.includes("'trainee-password-recovery-preauth'"),
+  "Auth V2 recovery must call the pre-auth recovery endpoint");
+assert.ok(recoveryAdapter.includes("crypto.randomUUID()") && recoveryAdapter.includes("crypto.getRandomValues"),
+  "recovery request id and claim token must use browser cryptographic randomness");
+assert.ok(recoveryAdapter.includes("window.sessionStorage") && recoveryAdapter.includes("claimToken"),
+  "recovery capability must be held in tab-scoped session storage");
+assert.ok(recoveryAdapter.includes("action: 'request'") &&
+  recoveryAdapter.includes("action: 'code'") && recoveryAdapter.includes("action: 'reset'"),
+  "Auth V2 adapter must implement request, code retrieval, and reset actions");
+assert.ok(recoveryAdapter.includes("/^\\d{4}$/"),
+  "four-digit recovery code validation must use a digit regex, not a literal backslash-d");
+assert.ok(!recoveryAdapter.includes("claim_token=") && !recoveryAdapter.includes("request_id="),
+  "recovery capability must not be placed in a URL");
+for (const contract of [
+  'Deno.env.get("RECOVERY_ALLOWED_ORIGIN")',
+  'Deno.env.get("RECOVERY_NO_SMS_ENABLED") !== "true"',
+  'action === "request"',
+  'action === "code" || action === "reset"',
+  'row.status !== "approved"',
+  "MAX_ATTEMPTS",
+  "claim_token_hash",
+  "claim_expires_at",
+  "token_expires_at"
+]) {
+  assert.ok(recoveryFunction.includes(contract),
+    "pre-auth recovery backend must enforce contract: " + contract);
+}
+assert.ok(recoveryScreen.includes("stage==='request'") &&
+  recoveryScreen.includes("stage==='pending'") &&
+  recoveryScreen.includes("stage==='approved'") &&
+  recoveryScreen.includes("stage==='completed'"),
+  "trainee recovery UI must expose the complete request/approval/reset flow");
+assert.ok(recoveryScreen.includes("بررسی تأیید مربی") &&
+  recoveryScreen.includes("ثبت رمز جدید"),
+  "trainee recovery UI must let the trainee check approval and set a new password");
+console.log("PASS: Auth V2 pre-auth recovery adapter, capability handling, UI stages, and backend security contract are aligned.");
+
+
 const traineeAuthStart = hostHtml.indexOf("async function setupTraineeAuth(user)");
 assert.notEqual(traineeAuthStart, -1, "host trainee auth handler must exist");
 const traineeAuthEnd = hostHtml.indexOf("\n  }", traineeAuthStart);
