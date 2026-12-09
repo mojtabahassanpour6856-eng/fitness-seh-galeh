@@ -3,9 +3,11 @@
  */
 'use strict';
 
-const SHELL_CACHE_NAME = 'seh-shell-v21';
+const SHELL_CACHE_NAME = 'seh-shell-v22';
 const SHELL_ASSETS = [
   'auth-v2/dist/assets/auth-v2.js',
+  'assets/auth/trainee-entry.png',
+  'assets/auth/coach-entry.png',
   'auth-v2/dist/assets/coach_entry_1796475961756-DmgxjdzQ.jpg',
   'auth-v2/dist/assets/icon-BP0j2_RN.svg',
   'auth-v2/dist/assets/index-CXDNS5N8.js',
