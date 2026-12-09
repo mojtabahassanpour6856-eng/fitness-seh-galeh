@@ -84,8 +84,8 @@ jobs:
           if (missing.length) {
             const marker = "  'index.html',";
             if (!sw.includes(marker)) throw new Error('Service worker asset insertion marker missing');
-            sw = sw.replace(marker, missing.map(asset => "  '" + asset + "',").join('\\n') + '\\n' + marker);
-            sw = sw.replace(/seh-shell-v(\\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
+            sw = sw.replace(marker, missing.map(asset => "  '" + asset + "',").join('\n') + '\n' + marker);
+            sw = sw.replace(/seh-shell-v(\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
             fs.writeFileSync(swPath, sw);
             console.log('Added ' + missing.length + ' built assets and incremented shell cache version.');
           } else {
