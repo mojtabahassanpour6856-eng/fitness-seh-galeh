@@ -25,6 +25,76 @@ assert.ok(prelinkedGuard >= 0, "pre-linked trainee identity guard must exist");
 assert.ok(accountLinkPatch > prelinkedGuard,
   "trainee account-link PATCH must remain behind the auth_user_id mismatch guard");
 console.log("PASS: pre-linked trainee account path is guarded against an unnecessary PATCH.");
+
+const traineeAuthRuntimeSource = hostHtml.slice(traineeAuthStart, traineeAuthEnd + 4);
+const runtimeBrowser = await chromium.launch({ headless: true });
+try {
+  const runtimePage = await runtimeBrowser.newPage();
+  const runtimeResult = await runtimePage.evaluate(async source => {
+    const writes = [];
+    const elements = new Map();
+    const element = id => {
+      if (!elements.has(id)) elements.set(id, { style: {}, value: "", textContent: "" });
+      return elements.get(id);
+    };
+    window.AUTH_SUPABASE = { auth: { async signOut() { return { error: null }; } } };
+    window.sbGet = async url => {
+      if (!url.includes("auth_user_id=eq.test-trainee-user")) {
+        throw new Error("unexpected lookup in pre-linked fixture: " + url);
+      }
+      return [{
+        id: "trainee-fixture",
+        auth_user_id: "test-trainee-user",
+        approval_status: "active",
+        full_name: "شاگرد آزمایشی",
+        phone: "09120000000",
+        gender: "زن",
+        current_weight: 70,
+        height: 170,
+        training_type: "gym"
+      }];
+    };
+    window.sbWrite = async (...args) => { writes.push(args); return []; };
+    window.phoneNorm = () => "";
+    window.showAuthError = message => { throw new Error("unexpected auth error: " + message); };
+    window.$id = element;
+    window.qsAll = () => [];
+    window.addScheduleUI = () => {};
+    window.showSection = () => {};
+    window.calcAge = () => null;
+    window.isoToJalaliDate = () => "";
+    for (const name of ["loadNutritionForClient","loadWorkoutForClient","loadSupplements",
+      "loadInjuries","loadActivityToday","loadDashboard","loadProgressHistory","loadFastingSummary"]) {
+      window[name] = async () => {};
+    }
+    window.authProfile = null;
+    window.clients = [];
+    window.currentClient = null;
+    const runSetup = new Function(source + "; return setupTraineeAuth;")();
+    await runSetup({ id: "test-trainee-user", user_metadata: {} });
+    return {
+      writes,
+      authRole: window.authProfile?.role,
+      traineeId: window.currentClient?.id,
+      authScreenDisplay: element("authScreen").style.display,
+      userBarDisplay: element("authUserBar").style.display
+    };
+  }, traineeAuthRuntimeSource);
+  assert.equal(runtimeResult.writes.length, 0,
+    "pre-linked trainee runtime must not issue any write/PATCH");
+  assert.equal(runtimeResult.authRole, "trainee",
+    "pre-linked trainee runtime must establish trainee auth profile");
+  assert.equal(runtimeResult.traineeId, "trainee-fixture",
+    "pre-linked trainee runtime must select the matching trainee record");
+  assert.equal(runtimeResult.authScreenDisplay, "none",
+    "pre-linked trainee runtime must complete the host login handoff");
+  assert.equal(runtimeResult.userBarDisplay, "block",
+    "pre-linked trainee runtime must show the authenticated user bar");
+  console.log("PASS: real setupTraineeAuth runtime accepts a pre-linked fixture with zero writes.");
+  await runtimePage.close();
+} finally {
+  await runtimeBrowser.close();
+}
 const mime = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
