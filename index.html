@@ -2619,10 +2619,36 @@ if(profileError) throw profileError;
     loadFoods().catch(e=>console.error('Background food catalog load failed',e));
   }catch(e){console.error(e);showAuthError('بررسی پروفایل انجام نشد. '+(e.message||''));}
 }
+async function cleanupCurrentPushSubscriptionBeforeLogout(){
+  // Remove only this browser's current endpoint, under the still-authenticated
+  // user's RLS ownership policy. Other devices and other accounts are untouched.
+  try{
+    const profile=(typeof authProfile!=='undefined'&&authProfile)?authProfile:window.authProfile;
+    const db=window.AUTH_SUPABASE;
+    if(!profile||!db||!('serviceWorker' in navigator)||!('PushManager' in window))return;
+    const registration=await navigator.serviceWorker.getRegistration('./');
+    const subscription=registration?await registration.pushManager.getSubscription():null;
+    if(!subscription)return;
+    const table=profile.role==='trainee'?'trainee_push_subscriptions':profile.role==='coach'?'coach_push_subscriptions':null;
+    if(table){
+      const result=await db.from(table).delete().eq('endpoint',subscription.endpoint);
+      if(result.error)console.warn('Push subscription server cleanup deferred; expired endpoint will be pruned by push delivery.',result.error);
+    }
+    // Browser subscription is device-scoped. Unsubscribe this endpoint only,
+    // so a different account on this device must explicitly opt in again.
+    const removed=await subscription.unsubscribe();
+    if(!removed)console.warn('Browser declined to remove the current push subscription.');
+  }catch(error){
+    // Push cleanup must never prevent the user from signing out.
+    console.warn('Current-device push cleanup was incomplete; continuing sign-out.',error);
+  }
+}
 async function logoutApp(){
-  // Invalidate every pending nutrition read before the auth session is cleared.
+  // Invalidate pending reads and revoke this device's push endpoint before
+  // clearing the authenticated session; never touch other devices.
   nutritionLoadGeneration++;
   currentClient=null;currentPlanId=null;
+  await cleanupCurrentPushSubscriptionBeforeLogout();
   await AUTH_SUPABASE.auth.signOut();
   location.reload();
 }
@@ -10058,7 +10084,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           const auth=window.AUTH_SUPABASE;
           if(!auth?.auth){alert('سامانه ورود آماده نیست؛ صفحه را تازه‌سازی کنید.');return;}
           b.disabled=true;
-          try{const {error}=await auth.auth.signOut();if(error)throw error;location.reload();}
+          try{if(typeof window.logoutApp==='function'){await window.logoutApp();return;}const {error}=await auth.auth.signOut();if(error)throw error;location.reload();}
           catch(e){b.disabled=false;alert('تغییر حساب انجام نشد: '+(e?.message||String(e)));}
         });
         const logout=row.querySelector('.logout-btn');row.insertBefore(b,logout||null);
