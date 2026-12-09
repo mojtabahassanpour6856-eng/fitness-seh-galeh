@@ -10,11 +10,13 @@ export interface TraineeLoginPayload {mobile:string;password:string}
 export interface CoachLoginPayload {email:string;password:string}
 export interface TraineeRegisterPayload {fullName:string;mobile:string;age:string;heightCm:string;weightKg:string;trainingGoal:TrainingGoal|'';trainingExperience:TrainingExperience|'';preferredDays:WeekDay[];preferredTimeSlot:PreferredTimeSlot|'';customTimeRange?:string;trainingTime?:string;injuries?:string;homeEquipment?:string;notes?:string;password:string;confirmPassword:string;}
 export interface RecoveryRequestPayload {mobile:string}
-export interface RecoveryResetPayload {mobile:string;newPassword:string;confirmPassword:string}
+export interface RecoveryResetPayload {mobile:string;code:string;newPassword:string;confirmPassword:string}
+export interface RecoveryCodeResult {code:string;expiresAt:string}
 export interface AuthServiceAdapter {
   loginTrainee(payload:TraineeLoginPayload):Promise<void|PrototypeAuthResult>;
   loginCoach(payload:CoachLoginPayload):Promise<void|PrototypeAuthResult>;
   registerTrainee(payload:TraineeRegisterPayload):Promise<PrototypeAuthResult>;
-  requestTraineeRecovery(payload:RecoveryRequestPayload):Promise<{success:boolean;stage:'pending'|'approved';message:string;referenceCode?:string}>;
+  requestTraineeRecovery(payload:RecoveryRequestPayload):Promise<{success:boolean;stage:'pending';message:string}>;
+  getTraineeRecoveryCode():Promise<RecoveryCodeResult|null>;
   completeTraineeRecovery(payload:RecoveryResetPayload):Promise<PrototypeAuthResult>;
 }
