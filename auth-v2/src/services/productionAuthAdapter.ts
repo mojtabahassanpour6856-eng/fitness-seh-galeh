@@ -149,7 +149,7 @@ async function registerTrainee(payload: TraineeRegisterPayload): Promise<Prototy
   if (!client.functions?.invoke) throw new Error('سرویس ثبت درخواست عضویت در دسترس نیست.');
   const phone = normalizedPhone(payload.mobile);
   const trainingTime = normalizeDigits(payload.trainingTime || '').trim();
-  const normalizeSlot = (value: string) => value.normalize('NFKC').replace(/[ي]/g, 'ی').replace(/[ك]/g, 'ک').replace(/[\\u200c\\s]/g, '');
+  const normalizeSlot = (value: string) => value.normalize('NFKC').replace(/[ي]/g, 'ی').replace(/[ك]/g, 'ک').replace(/[\u200c\s]/g, '');
   const rawSlot = normalizeSlot(String(payload.preferredTimeSlot || ''));
   const slotAliases: Record<string, string> = {
     'صبح': 'صبح', 'ظهر': 'ظهر', 'عصر': 'عصر', 'شب': 'شب',
