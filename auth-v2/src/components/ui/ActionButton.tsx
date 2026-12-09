@@ -1,0 +1,3 @@
+import React from 'react';
+type Props=React.ButtonHTMLAttributes<HTMLButtonElement>&{variant?:'primary'|'secondary'|'ghost';loading?:boolean;icon?:React.ReactNode};
+export const ActionButton:React.FC<Props>=({variant='primary',loading=false,icon,children,disabled,...props})=><button {...props} disabled={disabled||loading} className={'w-full min-h-11 rounded-xl px-4 py-3 text-sm font-bold transition '+(variant==='primary'?'bg-[#D4AF37] text-black':variant==='secondary'?'border border-white/15 text-white':'text-[#D4AF37]')+' disabled:opacity-50'}>{loading?'در حال انجام…':<>{icon}{children}</>}</button>;

@@ -1,0 +1,38 @@
+import traineeEntryImage from '../assets/images/trainee_entry_1796475961687.jpg';
+import coachEntryImage from '../assets/images/coach_entry_1796475961756.jpg';
+import brandIcon from '../../../icon.svg';
+
+// Resolve selected, repository-owned brand assets against this module's emitted bundle URL.
+// Keep the two current repository-owned entry images and the app brand icon bundled locally.
+const assetUrl = (asset: string) => new URL(asset, import.meta.url).href;
+
+export const THEME_TOKENS = {
+  brand: {
+    nameFa: 'باشگاه فیتنس سه‌قلعه',
+    nameEn: 'Fitness Seh Galeh',
+    taglineFa: 'پلتفرم تخصصی مربیگری بدنسازی و فیتنس',
+  },
+  colors: {
+    canvas: '#09090B',
+    surface: '#121216',
+    surfaceElevated: '#18181D',
+    goldPrimary: '#D4AF37',
+    goldHover: '#E2C15A',
+    goldMuted: '#A8892C',
+    goldSubtleBorder: 'rgba(212, 175, 55, 0.32)',
+    hairlineBorder: 'rgba(255, 255, 255, 0.09)',
+    textPrimary: '#F4F4F5',
+    textSecondary: '#A1A1AA',
+    textMuted: '#71717A',
+    errorText: '#F87171',
+    errorBorder: 'rgba(248, 113, 113, 0.4)',
+    errorSurface: 'rgba(248, 113, 113, 0.08)',
+    successText: '#E2C15A',
+    successSurface: 'rgba(212, 175, 55, 0.08)',
+  },
+  assets: {
+    traineeEntryImage: assetUrl(traineeEntryImage),
+    coachEntryImage: assetUrl(coachEntryImage),
+    brandIcon: assetUrl(brandIcon),
+  },
+} as const;
