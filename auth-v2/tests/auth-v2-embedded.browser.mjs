@@ -470,6 +470,16 @@ try {
           return { select() { return this; }, eq() { return this; },
             async maybeSingle() { return { data: { role: state.role }, error: null }; } };
         },
+        functions: {
+          async invoke(name, options) {
+            state.calls.push({ method: "functions.invoke", name, body: options?.body || {} });
+            if (name !== "trainee-password-recovery-preauth") return { data: null, error: { message: "unexpected function name" } };
+            if (options?.body?.action === "request") return { data: { success: true, status: "received", message: "درخواست ثبت شد." }, error: null };
+            if (options?.body?.action === "code") return { data: { success: true, code: "4829", expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString() }, error: null };
+            if (options?.body?.action === "reset") return { data: { success: true, message: "رمز جدید با موفقیت ثبت شد." }, error: null };
+            return { data: null, error: { message: "unexpected recovery action" } };
+          }
+        }
       };
       window.finishLogin = async user => {
         state.calls.push({ method: "finishLogin", userId: user.id });
@@ -574,6 +584,42 @@ try {
         !!host.shadowRoot?.querySelector("button");
     }, { timeout: 20000 });
     await installAuthStub();
+    const recoveryHost = page.locator("#seh-auth-v2-host");
+    await recoveryHost.getByRole("button", { name: /ورود شاگردان/ }).first().click();
+    await recoveryHost.getByRole("button", { name: "فراموشی رمز عبور" }).click();
+    await recoveryHost.locator("#recovery-mobile").fill("09121234567");
+    await recoveryHost.getByRole("button", { name: "ارسال درخواست بازیابی" }).click();
+    await recoveryHost.getByRole("status").waitFor();
+    assert.ok((await recoveryHost.getByRole("status").innerText()).includes("درخواست ثبت شد"),
+      "recovery request must display the generic accepted response");
+    const requestCall = await page.evaluate(() => window.__authV2TestState.calls.find(x =>
+      x.method === "functions.invoke" && x.body.action === "request"));
+    assert.ok(requestCall?.body.request_id && requestCall?.body.claim_token,
+      "recovery request must send request id and claim token");
+    assert.match(requestCall.body.request_id,
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+      "recovery request id must be a UUIDv4");
+    assert.equal(requestCall.body.claim_token.length, 43,
+      "recovery claim token must contain 256 bits encoded as base64url");
+    assert.equal(new URL(page.url()).search.length, 0,
+      "recovery capability must never appear in the browser URL");
+    await recoveryHost.getByRole("button", { name: "بررسی تأیید مربی" }).click();
+    await recoveryHost.locator("#recovery-new-password").waitFor();
+    assert.equal(await recoveryHost.locator("#recovery-code").inputValue(), "4829",
+      "approved recovery code must be retrieved for the trainee");
+    await recoveryHost.locator("#recovery-new-password").fill("new-password-123");
+    await recoveryHost.locator("#recovery-confirm-password").fill("new-password-123");
+    await recoveryHost.getByRole("button", { name: "ثبت رمز جدید" }).click();
+    await recoveryHost.getByText("رمز عبور با موفقیت تغییر کرد").waitFor();
+    const recoveryCalls = await page.evaluate(() => window.__authV2TestState.calls.filter(x => x.method === "functions.invoke"));
+    assert.deepEqual(recoveryCalls.map(x => x.body.action), ["request", "code", "reset"],
+      "recovery adapter must call request, code, and reset in order");
+    assert.equal(recoveryCalls[2].body.code, "4829", "reset must submit the approved code");
+    assert.equal(recoveryCalls[2].body.new_password, "new-password-123", "reset must submit the new password");
+    assert.equal(await page.evaluate(() => sessionStorage.getItem("fsg.authv2.recovery.v1")), null,
+      "successful password reset must clear the recovery capability from session storage");
+    console.log("PASS: embedded Auth V2 trainee recovery request, approval, code retrieval, and password reset flow.");
+
     const coachHost = page.locator("#seh-auth-v2-host");
     await coachHost.getByRole("button", { name: /ورود مربیان/ }).first().click();
     await coachHost.getByRole("heading", { name: "ورود مربیان" }).waitFor();
