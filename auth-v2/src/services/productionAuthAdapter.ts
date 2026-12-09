@@ -116,13 +116,22 @@ async function invokeRecovery(body: Record<string, unknown>): Promise<any> {
 }
 async function requestTraineeRecovery(payload: RecoveryRequestPayload) {
   const phone = normalizedPhone(payload.mobile);
-  const requestId = crypto.randomUUID();
-  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
-  const claimToken = base64Url(tokenBytes);
-  const stored: StoredRecovery = { requestId, claimToken, phone, createdAt: Date.now() };
-  try { window.sessionStorage.setItem(RECOVERY_STORAGE_KEY, JSON.stringify(stored)); }
-  catch { throw new Error('ذخیره امن موقت درخواست در این مرورگر ممکن نیست.'); }
-  const data = await invokeRecovery({ action: 'request', phone, request_id: requestId, claim_token: claimToken });
+  // Reuse a still-valid claim after a lost response. The backend intentionally
+  // never rotates a live claim, so generating a new one here would strand the
+  // existing pending request and make approval unrecoverable in this browser.
+  let stored: StoredRecovery | null = null;
+  try {
+    const existing = readStoredRecovery();
+    if (existing.phone === phone) stored = existing;
+  } catch {}
+  if (!stored) {
+    const requestId = crypto.randomUUID();
+    const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+    stored = { requestId, claimToken: base64Url(tokenBytes), phone, createdAt: Date.now() };
+    try { window.sessionStorage.setItem(RECOVERY_STORAGE_KEY, JSON.stringify(stored)); }
+    catch { throw new Error('ذخیره امن موقت درخواست در این مرورگر ممکن نیست.'); }
+  }
+  const data = await invokeRecovery({ action: 'request', phone, request_id: stored.requestId, claim_token: stored.claimToken });
   if (!data?.success) throw new Error('پاسخ معتبر از سرویس بازیابی دریافت نشد.');
   return { success: true, stage: 'pending' as const, message: data.message || 'درخواست ثبت شد. پس از تأیید مربی، وضعیت را بررسی کنید.' };
 }
