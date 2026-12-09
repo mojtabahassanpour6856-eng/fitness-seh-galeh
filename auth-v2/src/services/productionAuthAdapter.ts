@@ -1,6 +1,7 @@
 import type {
   AuthServiceAdapter, CoachLoginPayload, TraineeLoginPayload,
   TraineeRegisterPayload, PrototypeAuthResult, TraineeMembershipRequestRecord,
+  RecoveryRequestPayload, RecoveryResetPayload,
 } from '../types/auth';
 import { normalizeDigits, normalizeIranianMobile } from '../utils/validation';
 
@@ -73,6 +74,82 @@ async function finishExistingLogin(user: AuthUser, role: 'coach' | 'trainee'): P
   await w.finishLogin(user);
   await waitForDashboard(role);
 }
+const RECOVERY_FUNCTION = 'trainee-password-recovery-preauth';
+const RECOVERY_STORAGE_KEY = 'fsg.authv2.recovery.v1';
+type StoredRecovery = { requestId: string; claimToken: string; phone: string; createdAt: number };
+function base64Url(bytes: Uint8Array): string {
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+function readStoredRecovery(): StoredRecovery {
+  let raw: string | null = null;
+  try { raw = window.sessionStorage.getItem(RECOVERY_STORAGE_KEY); } catch {}
+  if (!raw) throw new Error('درخواست بازیابی در این نشست پیدا نشد؛ دوباره درخواست بدهید.');
+  try {
+    const value = JSON.parse(raw) as StoredRecovery;
+    if (!value.requestId || !value.claimToken || !value.phone ||
+        Date.now() - value.createdAt > 24 * 60 * 60 * 1000) throw new Error('expired');
+    return value;
+  } catch {
+    try { window.sessionStorage.removeItem(RECOVERY_STORAGE_KEY); } catch {}
+    throw new Error('درخواست بازیابی منقضی یا نامعتبر است؛ دوباره درخواست بدهید.');
+  }
+}
+async function invokeRecovery(body: Record<string, unknown>): Promise<any> {
+  const client = await waitForHost();
+  if (!client.functions?.invoke) throw new Error('سرویس بازیابی در دسترس نیست.');
+  const response = await client.functions.invoke(RECOVERY_FUNCTION, { body });
+  if (response.error) {
+    let data = response.data;
+    const context = response.error?.context;
+    if (!data && context && typeof context.clone === 'function') {
+      try { data = await context.clone().json(); } catch {}
+    }
+    const message = parseInvokeError(response.error, data);
+    const status = Number(context?.status || response.error?.status || 0);
+    if (body.action === 'code' && status === 404 && /کد هنوز صادر نشده/.test(message)) return null;
+    throw new Error(message);
+  }
+  if (response.data?.error) throw new Error(String(response.data.error));
+  return response.data;
+}
+async function requestTraineeRecovery(payload: RecoveryRequestPayload) {
+  const phone = normalizedPhone(payload.mobile);
+  const requestId = crypto.randomUUID();
+  const tokenBytes = crypto.getRandomValues(new Uint8Array(32));
+  const claimToken = base64Url(tokenBytes);
+  const stored: StoredRecovery = { requestId, claimToken, phone, createdAt: Date.now() };
+  try { window.sessionStorage.setItem(RECOVERY_STORAGE_KEY, JSON.stringify(stored)); }
+  catch { throw new Error('ذخیره امن موقت درخواست در این مرورگر ممکن نیست.'); }
+  const data = await invokeRecovery({ action: 'request', phone, request_id: requestId, claim_token: claimToken });
+  if (!data?.success) throw new Error('پاسخ معتبر از سرویس بازیابی دریافت نشد.');
+  return { success: true, stage: 'pending' as const, message: data.message || 'درخواست ثبت شد. پس از تأیید مربی، وضعیت را بررسی کنید.' };
+}
+async function getTraineeRecoveryCode() {
+  const stored = readStoredRecovery();
+  const data = await invokeRecovery({ action: 'code', request_id: stored.requestId, claim_token: stored.claimToken });
+  if (!data) return null;
+  if (!data.success || !/^\\d{4}$/.test(String(data.code || '')) || !data.expires_at) {
+    throw new Error('پاسخ معتبر برای کد بازیابی دریافت نشد.');
+  }
+  return { code: String(data.code), expiresAt: String(data.expires_at) };
+}
+async function completeTraineeRecovery(payload: RecoveryResetPayload): Promise<PrototypeAuthResult> {
+  const stored = readStoredRecovery();
+  if (normalizedPhone(payload.mobile) !== stored.phone) throw new Error('شماره موبایل با درخواست ثبت‌شده مطابقت ندارد.');
+  if (!/^\\d{4}$/.test(normalizeDigits(payload.code).trim())) throw new Error('کد بازیابی باید دقیقاً ۴ رقم باشد.');
+  if (payload.newPassword.length < 8 || payload.newPassword.length > 128) throw new Error('رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.');
+  if (payload.newPassword !== payload.confirmPassword) throw new Error('رمز جدید و تکرار آن یکسان نیستند.');
+  const data = await invokeRecovery({
+    action: 'reset', request_id: stored.requestId, claim_token: stored.claimToken,
+    code: normalizeDigits(payload.code).trim(), new_password: payload.newPassword,
+  });
+  if (!data?.success) throw new Error(data?.message || 'تغییر رمز تأیید نشد.');
+  try { window.sessionStorage.removeItem(RECOVERY_STORAGE_KEY); } catch {}
+  return { success: true, isPrototype: false, title: 'رمز عبور تغییر کرد', message: data.message || 'رمز جدید ثبت شد؛ اکنون می‌توانید وارد شوید.' };
+}
+
 function parseInvokeError(error: any, data: any): string {
   if (data?.error) return String(data.error);
   const context = error?.context;
@@ -209,10 +286,7 @@ export const productionAuthAdapter: AuthServiceAdapter = {
   loginTrainee,
   loginCoach,
   registerTrainee,
-  async requestTraineeRecovery() {
-    throw new Error('سرویس بازیابی امن هنوز در این شاخه به‌صورت نهایی متصل نشده است.');
-  },
-  async completeTraineeRecovery() {
-    throw new Error('سرویس بازیابی امن هنوز در این شاخه به‌صورت نهایی متصل نشده است.');
-  },
+  requestTraineeRecovery,
+  getTraineeRecoveryCode,
+  completeTraineeRecovery,
 };
