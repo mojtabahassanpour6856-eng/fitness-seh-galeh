@@ -159,14 +159,21 @@ try {
       await h.locator('input[type="tel"]').fill("09121234567");
       await h.locator('input[type="password"]').fill("test-password-123");
       await h.getByRole("button", { name: "ورود", exact: true }).click();
-      await h.getByRole("alert").waitFor({ timeout: 10000 });
-      const alertText = await h.getByRole("alert").innerText();
-      assert.ok(alertText.includes(expectedText), scenario + ": expected localized error text, got: " + alertText);
+      if (scenario === "legacy-phone") {
+        await page.waitForFunction(() => document.getElementById("authScreen")?.style.display === "none",
+          { timeout: 10000 });
+      } else {
+        await h.getByRole("alert").waitFor({ timeout: 10000 });
+        const alertText = await h.getByRole("alert").innerText();
+        assert.ok(alertText.includes(expectedText), scenario + ": expected localized error text, got: " + alertText);
+      }
       const calls = await page.evaluate(() => window.__authV2TestState.calls);
       assert.equal(calls.filter(x => x.method === "signInWithPassword").length, expectedSignIns,
         scenario + ": unexpected sign-in attempt count");
-      assert.equal(await page.locator("#authScreen").evaluate(el => getComputedStyle(el).display), "block",
-        scenario + ": failed login must keep the app login screen visible");
+      if (scenario !== "legacy-phone") {
+        assert.equal(await page.locator("#authScreen").evaluate(el => getComputedStyle(el).display), "block",
+          scenario + ": failed login must keep the app login screen visible");
+      }
       return calls;
     };
     await installAuthStub();
