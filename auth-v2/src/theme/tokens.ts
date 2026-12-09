@@ -1,10 +1,12 @@
-import traineeEntryImage from '../assets/images/trainee_entry_1796475961687.jpg';
-import coachEntryImage from '../assets/images/coach_entry_1796475961756.jpg';
 import brandIcon from '../../../icon.svg';
 
-// Resolve selected, repository-owned brand assets against this module's emitted bundle URL.
-// Keep the two current repository-owned entry images and the app brand icon bundled locally.
-const assetUrl = (asset: string) => new URL(asset, import.meta.url).href;
+// Resolve public entry portraits from the app root so GitHub Pages project paths remain stable.
+// The embedded bundle lives under /auth-v2/dist/assets; three parent segments reach app root.
+const authEntryScript = Array.from(document.scripts).find((script) =>
+  script.src.includes('/auth-v2/dist/assets/auth-v2.js'),
+);
+const appRootUrl = new URL('../../../', authEntryScript?.src || import.meta.url);
+const assetUrl = (asset: string) => new URL(asset, appRootUrl).href;
 
 export const THEME_TOKENS = {
   brand: {
@@ -31,8 +33,8 @@ export const THEME_TOKENS = {
     successSurface: 'rgba(212, 175, 55, 0.08)',
   },
   assets: {
-    traineeEntryImage: assetUrl(traineeEntryImage),
-    coachEntryImage: assetUrl(coachEntryImage),
+    traineeEntryImage: assetUrl('assets/auth/trainee-entry.png'),
+    coachEntryImage: assetUrl('assets/auth/coach-entry.png'),
     brandIcon: assetUrl(brandIcon),
   },
 } as const;
