@@ -6,6 +6,7 @@ on:
       - integration/auth-v2-login-only-20261208
     paths:
       - 'auth-v2/src/**'
+      - 'auth-v2/tests/**'
       - 'index.html'
       - 'sw.js'
       - 'auth-v2/index.html'
