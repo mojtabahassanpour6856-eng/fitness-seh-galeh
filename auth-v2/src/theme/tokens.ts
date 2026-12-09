@@ -8,8 +8,8 @@ const authEntryScript = Array.from(document.scripts).find((script) =>
 const appRootUrl = new URL('../../../', authEntryScript?.src || import.meta.url);
 const assetUrl = (asset: string) => new URL(asset, appRootUrl).href;
 
-const traineeEntryImage = assetUrl('assets/auth/trainee-entry.png');
-const coachEntryImage = assetUrl('assets/auth/coach-entry.png');
+const traineeEntryImage = assetUrl('assets/auth/coach-entry.png');
+const coachEntryImage = assetUrl('assets/auth/trainee-entry.png');
 
 export const THEME_TOKENS = {
   brand: {
