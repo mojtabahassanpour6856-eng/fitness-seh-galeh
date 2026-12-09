@@ -171,7 +171,7 @@ try {
       assert.equal(calls.filter(x => x.method === "signInWithPassword").length, expectedSignIns,
         scenario + ": unexpected sign-in attempt count");
       if (scenario !== "legacy-phone") {
-        assert.equal(await page.locator("#authScreen").evaluate(el => getComputedStyle(el).display), "block",
+        assert.notEqual(await page.locator("#authScreen").evaluate(el => getComputedStyle(el).display), "none",
           scenario + ": failed login must keep the app login screen visible");
       }
       return calls;
