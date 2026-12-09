@@ -35,8 +35,10 @@ export const THEME_TOKENS = {
     successSurface: 'rgba(212, 175, 55, 0.08)',
   },
   assets: {
-    traineeEntryImage: assetUrl('assets/auth/trainee-entry.png') || traineeEntryImage,
-    coachEntryImage: assetUrl('assets/auth/coach-entry.png') || coachEntryImage,
+    traineeEntryImage: assetUrl('assets/auth/trainee-entry.png'),
+    traineeEntryImageFallback: traineeEntryImage,
+    coachEntryImage: assetUrl('assets/auth/coach-entry.png'),
+    coachEntryImageFallback: coachEntryImage,
     brandIcon: assetUrl(brandIcon),
   },
 } as const;
