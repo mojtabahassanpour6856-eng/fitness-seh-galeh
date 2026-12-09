@@ -1,3 +1,5 @@
+import traineeEntryImage from '../assets/images/trainee_entry_1796475961687.jpg';
+import coachEntryImage from '../assets/images/coach_entry_1796475961756.jpg';
 import brandIcon from '../../../icon.svg';
 
 // Resolve entry portraits from the app root, not the generated JS chunk's directory.
@@ -33,8 +35,8 @@ export const THEME_TOKENS = {
     successSurface: 'rgba(212, 175, 55, 0.08)',
   },
   assets: {
-    traineeEntryImage: assetUrl('assets/auth/trainee-entry.png'),
-    coachEntryImage: assetUrl('assets/auth/coach-entry.png'),
+    traineeEntryImage: assetUrl('assets/auth/trainee-entry.png') || traineeEntryImage,
+    coachEntryImage: assetUrl('assets/auth/coach-entry.png') || coachEntryImage,
     brandIcon: assetUrl(brandIcon),
   },
 } as const;
