@@ -2930,14 +2930,21 @@ if($("prDate"))$("prDate").value=today();if($("anDate"))$("anDate").value=today(
   window.loadRegistrationRequests=async function(){
     const box=$id('registrationRequests');if(!box)return;
     try{
-      const {data,error}=await AUTH_SUPABASE.from('trainee_registration_requests').select('id,full_name,phone,created_at,status,weekly_sessions,training_days,training_time,birth_date,current_weight,height,goal,training_history,injuries,training_type,home_equipment').eq('status','pending').order('created_at',{ascending:true});
+      const {data,error}=await AUTH_SUPABASE.from('trainee_registration_requests').select('id,trainee_id,full_name,phone,created_at,status,weekly_sessions,training_days,training_time,birth_date,current_weight,height,goal,training_history,injuries,training_type,home_equipment').eq('status','pending').order('created_at',{ascending:true});
       if(error)throw error;
       if(!data?.length){box.innerHTML='<p class="muted">در حال حاضر درخواست جدیدی وجود ندارد.</p>';return;}
-      box.innerHTML='<div class="v4-table"><table><thead><tr><th>نام</th><th>شماره موبایل</th><th>اطلاعات اولیه و برنامه حضور</th><th>تاریخ درخواست</th><th>تصمیم مربی</th></tr></thead><tbody>'+data.map(r=>'<tr><td>'+esc2(r.full_name)+'</td><td>'+esc2(r.phone)+'</td><td>'+'سن: '+esc2(typeof calcAge==='function'?(calcAge(r.birth_date)||'—'):'—')+' سال<br>تولد: '+esc2(window.isoToJalaliDate(r.birth_date)||'—')+'<br>وزن: '+esc2(r.current_weight||'—')+' کیلو<br>قد: '+esc2(r.height||'—')+' سانتی‌متر<br>هدف: '+esc2(r.goal||'—')+'<br>سابقه: '+esc2(r.training_history||'—')+'<br>آسیب/محدودیت: '+esc2(r.injuries||'—')+'<br>نوع: '+esc2(({gym:'باشگاه/حضوری',home:'منزل',online:'آنلاین'})[r.training_type]||'—')+(r.home_equipment?'<br>تجهیزات: '+esc2(r.home_equipment):'')+'<br>'+esc2(r.weekly_sessions||'—')+' جلسه · '+esc2(r.training_days||'—')+' · '+esc2(String(r.training_time||'').slice(0,5)||'—')+'</td><td>'+esc2(new Date(r.created_at).toLocaleDateString('fa-IR'))+'</td><td><button class="mini" onclick="reviewTraineeRequest(\''+r.id+'\',\'approve\')">✅ تأیید</button> <button class="mini danger" onclick="reviewTraineeRequest(\''+r.id+'\',\'reject\')">رد</button></td></tr>').join('')+'</tbody></table></div>';
+      const traineeIds=[...new Set(data.map(r=>r.trainee_id).filter(Boolean).map(String))];
+      const ageByTrainee=new Map();
+      if(traineeIds.length){
+        const {data:traineeRows,error:traineeError}=await AUTH_SUPABASE.from('trainees').select('id,age').in('id',traineeIds);
+        if(traineeError)throw traineeError;
+        (traineeRows||[]).forEach(t=>ageByTrainee.set(String(t.id),t.age));
+      }
+      box.innerHTML='<div class="v4-table"><table><thead><tr><th>نام</th><th>شماره موبایل</th><th>اطلاعات اولیه و برنامه حضور</th><th>تاریخ درخواست</th><th>تصمیم مربی</th></tr></thead><tbody>'+data.map(r=>'<tr><td>'+esc2(r.full_name)+'</td><td>'+esc2(r.phone)+'</td><td>'+'سن: '+esc2((r.birth_date&&typeof calcAge==='function'?calcAge(r.birth_date):null)||ageByTrainee.get(String(r.trainee_id))||'—')+' سال<br>وزن: '+esc2(r.current_weight||'—')+' کیلو<br>قد: '+esc2(r.height||'—')+' سانتی‌متر<br>هدف: '+esc2(r.goal||'—')+'<br>سابقه: '+esc2(r.training_history||'—')+'<br>آسیب/محدودیت: '+esc2(r.injuries||'—')+'<br>نوع: '+esc2(({gym:'باشگاه/حضوری',home:'منزل',online:'آنلاین'})[r.training_type]||'—')+(r.home_equipment?'<br>تجهیزات: '+esc2(r.home_equipment):'')+'<br>'+esc2(r.weekly_sessions||'—')+' جلسه · '+esc2(r.training_days||'—')+' · '+esc2(String(r.training_time||'').slice(0,5)||'—')+'</td><td>'+esc2(new Date(r.created_at).toLocaleDateString('fa-IR'))+'</td><td><button class="mini" onclick="reviewTraineeRequest(\''+r.id+'\',\'approve\')">✅ تأیید</button> <button class="mini danger" onclick="reviewTraineeRequest(\''+r.id+'\',\'reject\')">رد</button></td></tr>').join('')+'</tbody></table></div>';
     }catch(e){console.error(e);box.innerHTML='<p class="v4-danger">دریافت درخواست‌ها انجام نشد: '+esc2(e.message||e)+'</p>';}
   };
   window.reviewTraineeRequest=async function(id,decision){
-    const message=decision==='approve'?'درخواست را تأیید می‌کنی؟ پس از تأیید، حساب شاگرد ساخته می‌شود و رمز ورود اولیه 123456 خواهد بود.':'درخواست این فرد رد شود؟';
+    const message=decision==='approve'?'درخواست را تأیید می‌کنی؟ پس از تأیید، شاگرد با همان شماره موبایل و رمز شخصی ثبت‌نام وارد می‌شود.':'درخواست این فرد رد شود؟';
     if(!confirm(message))return;
     try{
       let requestRow=null;
@@ -2948,12 +2955,14 @@ if($("prDate"))$("prDate").value=today();if($("anDate"))$("anDate").value=today(
       }
       const {data,error}=await AUTH_SUPABASE.functions.invoke('review-trainee-registration',{body:{request_id:id,decision}});
       if(error)throw error;if(data?.error)throw new Error(data.error);
-      let scheduleWarning=decision==='approve'&&requestRow&&!requestRow.birth_date?'\nهشدار: این درخواست قدیمی است و اطلاعات بدنی، هدف و آسیب‌ها را ندارد؛ پیش از نوشتن برنامه، پروفایل شاگرد را کامل کنید.':'';
+      let scheduleWarning=decision==='approve'&&requestRow&&(!requestRow.current_weight||!requestRow.height||!requestRow.goal||!requestRow.training_history)?'\nهشدار: بخشی از اطلاعات اولیه درخواست ثبت نشده است؛ پروفایل شاگرد را پیش از تنظیم برنامه بررسی کنید.':'';
       if(decision==='approve'&&data?.trainee_id&&requestRow){
-        const upd=await AUTH_SUPABASE.functions.invoke('apply-trainee-schedule',{body:{trainee_id:data.trainee_id,weekly_sessions:requestRow.weekly_sessions,training_days:requestRow.training_days,training_time:String(requestRow.training_time).slice(0,5),birth_date:requestRow.birth_date,current_weight:requestRow.current_weight,height:requestRow.height,goal:requestRow.goal,training_history:requestRow.training_history,injuries:requestRow.injuries,training_type:requestRow.training_type,home_equipment:requestRow.home_equipment}});
+        const scheduleBody={trainee_id:data.trainee_id,weekly_sessions:requestRow.weekly_sessions,training_days:requestRow.training_days,training_time:String(requestRow.training_time).slice(0,5)};
+        ['birth_date','current_weight','height','goal','training_history','injuries','training_type','home_equipment'].forEach(key=>{const value=requestRow[key];if(value!==null&&value!==undefined&&value!=='')scheduleBody[key]=value;});
+        const upd=await AUTH_SUPABASE.functions.invoke('apply-trainee-schedule',{body:scheduleBody});
         if(upd.error||upd.data?.error)scheduleWarning='\nهشدار: حساب ساخته شد، اما ذخیره اطلاعات اولیه یا برنامه حضور کامل نشد. لطفاً رکورد شاگرد را بررسی و اطلاعات را از پنل مربی تکمیل کنید.';
       }
-      alert((decision==='approve'?'شاگرد تأیید شد. ورود خودکار بدون رمز روی همان دستگاه انجام می‌شود.':'درخواست رد شد.')+scheduleWarning);
+      alert((decision==='approve'?'شاگرد تأیید شد. اکنون می‌تواند با همان شماره موبایل و رمز شخصی ثبت‌نام وارد شود.':'درخواست رد شد.')+scheduleWarning);
       await window.loadRegistrationRequests();await window.loadClients();
     }catch(e){console.error(e);alert('بررسی درخواست انجام نشد: '+(e?.message||String(e)));}
   };
