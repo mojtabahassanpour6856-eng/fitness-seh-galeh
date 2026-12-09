@@ -169,6 +169,62 @@ try {
 } finally {
   await linkingBrowser.close();
 }
+
+const ownershipBrowser = await chromium.launch({ headless: true });
+try {
+  const ownershipPage = await ownershipBrowser.newPage();
+  const ownershipResult = await ownershipPage.evaluate(async source => {
+    const writes = [];
+    let signOutCalls = 0;
+    let authError = "";
+    const elements = new Map();
+    const element = id => {
+      if (!elements.has(id)) elements.set(id, { style: {}, value: "", textContent: "" });
+      return elements.get(id);
+    };
+    const trainee = {
+      id: "trainee-owned-fixture",
+      auth_user_id: "another-auth-user",
+      approval_status: "active",
+      full_name: "شاگرد متصل به حساب دیگر",
+      phone: "09120000000",
+      phone_normalized: "09120000000"
+    };
+    window.AUTH_SUPABASE = { auth: { async signOut() { signOutCalls++; return { error: null }; } } };
+    window.sbGet = async url => {
+      if (url.includes("auth_user_id=eq.test-trainee-user")) return [];
+      if (url.includes("phone_normalized=eq.%2B989120000000")) return [trainee];
+      return [];
+    };
+    window.sbWrite = async (...args) => { writes.push(args); return []; };
+    window.phoneNorm = () => "+989120000000";
+    window.showAuthError = message => { authError = message; };
+    window.$id = element;
+    window.qsAll = () => [];
+    window.addScheduleUI = () => {};
+    window.showSection = () => {};
+    window.calcAge = () => null;
+    window.isoToJalaliDate = () => "";
+    window.authProfile = null;
+    window.clients = [];
+    window.currentClient = null;
+    const runSetup = new Function(source + "; return setupTraineeAuth;")();
+    await runSetup({ id: "test-trainee-user", phone: "09120000000", user_metadata: {} });
+    return { writes, signOutCalls, authError, authProfile: window.authProfile };
+  }, traineeAuthRuntimeSource);
+  assert.equal(ownershipResult.writes.length, 0,
+    "trainee record owned by another auth user must never be patched");
+  assert.equal(ownershipResult.signOutCalls, 1,
+    "attempt to use another account's trainee record must sign out");
+  assert.match(ownershipResult.authError, /قبلاً به حساب دیگری متصل شده است/,
+    "attempt to use another account's trainee record must show the ownership error");
+  assert.equal(ownershipResult.authProfile, null,
+    "rejected ownership conflict must not establish a trainee auth profile");
+  console.log("PASS: real setupTraineeAuth runtime rejects another user's linked trainee record without writes.");
+  await ownershipPage.close();
+} finally {
+  await ownershipBrowser.close();
+}
 const mime = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
