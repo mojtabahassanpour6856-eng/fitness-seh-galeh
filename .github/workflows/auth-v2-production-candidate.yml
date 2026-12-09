@@ -84,6 +84,14 @@ jobs:
           done < <(find dist/assets -maxdepth 1 -type f -printf '%f\\n')
           echo "Service worker precache includes every built Auth V2 asset."
           echo "Relocatable Auth V2 bundle verified."
+      - name: Install isolated browser test runtime
+        working-directory: .
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Test embedded Auth V2 in Chromium without external services
+        working-directory: .
+        run: node tests/auth-v2-embedded.browser.mjs
       - name: Commit embedded bundle to isolated candidate branch
         shell: bash
         run: |
