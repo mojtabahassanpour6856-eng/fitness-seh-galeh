@@ -254,6 +254,78 @@ try {
     assert.ok(coachCalls.some(call => call.method === "finishLogin" && call.userId === "test-coach-user"),
       "coach adapter must hand the authenticated user to the host login flow");
 
+    const runCoachFailureScenario = async (scenario, expectedText) => {
+      await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => {
+        const h = document.getElementById("seh-auth-v2-host");
+        return !!h && h.dataset.sehReady !== "fallback" && h.style.visibility === "visible" &&
+          !!h.shadowRoot?.querySelector("button");
+      }, { timeout: 20000 });
+      await installAuthStub();
+      await page.evaluate(scenario => {
+        const state = window.__authV2TestState;
+        state.scenario = scenario;
+        const auth = window.AUTH_SUPABASE.auth;
+        auth.signInWithPassword = async input => {
+          state.calls.push({ method: "signInWithPassword", input });
+          if (scenario === "invalid-credentials") {
+            return { data: { user: null, session: null }, error: { message: "Invalid login credentials" } };
+          }
+          const user = { id: "test-coach-user", email: input.email };
+          state.session = { user, access_token: "mock-access-token", refresh_token: "mock-refresh-token" };
+          return { data: { user, session: state.session }, error: null };
+        };
+        window.AUTH_SUPABASE.from = table => ({
+          select() { return this; },
+          eq() { return this; },
+          async maybeSingle() {
+            state.calls.push({ method: "from", table });
+            if (scenario === "profile-query-failure") {
+              return { data: null, error: { message: "mock coach profile query failure" } };
+            }
+            return { data: { role: scenario === "wrong-role" ? "trainee" : "coach" }, error: null };
+          },
+        });
+        if (scenario === "handoff-failure") {
+          window.finishLogin = async user => {
+            state.calls.push({ method: "finishLogin", userId: user.id });
+            throw new Error("mock coach handoff failure");
+          };
+        }
+      }, scenario);
+      const h = page.locator("#seh-auth-v2-host");
+      await h.getByRole("button", { name: /ورود مربیان/ }).first().click();
+      await h.getByRole("heading", { name: "ورود مربیان" }).waitFor();
+      await h.locator('input[type="email"]').fill("coach@sehgaleh.ir");
+      await h.locator('input[type="password"]').fill("test-password-123");
+      await h.getByRole("button", { name: "ورود مربی", exact: true }).click();
+      await h.getByRole("alert").waitFor({ timeout: 10000 });
+      const alertText = await h.getByRole("alert").innerText();
+      assert.ok(alertText.includes(expectedText),
+        scenario + ": expected coach error text, got: " + alertText);
+      assert.notEqual(await page.locator("#authScreen").evaluate(el => getComputedStyle(el).display), "none",
+        scenario + ": failed coach login must keep the login screen visible");
+      const calls = await page.evaluate(() => window.__authV2TestState.calls);
+      assert.equal(calls.some(x => x.method === "finishLogin" && scenario !== "handoff-failure"), false,
+        scenario + ": rejected coach login must not complete dashboard handoff");
+      if (scenario === "wrong-role") {
+        assert.ok(calls.some(x => x.method === "signOut"), "wrong-role coach must sign out");
+      }
+      if (scenario === "handoff-failure") {
+        assert.ok(calls.some(x => x.method === "finishLogin"), "handoff failure scenario must reach host handoff");
+      }
+      return calls;
+    };
+
+    await runCoachFailureScenario("wrong-role", "این حساب دسترسی مربی ندارد");
+    console.log("PASS: coach role mismatch is rejected and signed out.");
+    await runCoachFailureScenario("invalid-credentials", "Invalid login credentials");
+    console.log("PASS: invalid coach credentials are rejected.");
+    await runCoachFailureScenario("profile-query-failure", "mock coach profile query failure");
+    console.log("PASS: coach profile lookup failure blocks dashboard handoff.");
+    await runCoachFailureScenario("handoff-failure", "mock coach handoff failure");
+    console.log("PASS: coach dashboard handoff failure is surfaced without hiding login.");
+
     const authRuntimeErrors = diagnostics.pageErrors.filter(error =>
       /auth-v2|seh-auth-v2|productionAuthAdapter|AuthV2/i.test(error.stack + " " + error.message)
     );
