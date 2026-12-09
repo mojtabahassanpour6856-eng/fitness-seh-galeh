@@ -162,6 +162,11 @@ export const mockAuthAdapter: AuthServiceAdapter = {
     };
   },
 
+  async getTraineeRecoveryCode() {
+    await delay(PROTOTYPE_DELAY_MS);
+    return null;
+  },
+
   async completeTraineeRecovery(payload: RecoveryResetPayload): Promise<PrototypeAuthResult> {
     await delay(PROTOTYPE_DELAY_MS);
     const mobile = normalizeIranianMobile(payload.mobile);
