@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
     const days = optionalText(b.training_days, 120);
     const time = String(b.training_time || "").slice(0, 5);
     const rawPreferredTimeSlot = String(b.preferred_time_slot || "").normalize("NFKC")
-      .replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/[\\u200c\\s]/g, "");
+      .replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/[\u200c\s]/g, "");
     const slotAliases: Record<string, string> = {
       "صبح": "صبح", "ظهر": "ظهر", "عصر": "عصر", "شب": "شب"
     };
