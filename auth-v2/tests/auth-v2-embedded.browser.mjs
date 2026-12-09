@@ -10,6 +10,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 // Guard the real host handoff's pre-linked trainee path: an already matching
 // auth_user_id must bypass the account-link PATCH entirely.
 const hostHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const serviceWorkerSource = fs.readFileSync(path.join(root, "sw.js"), "utf8");
+assert.doesNotThrow(() => new Function(serviceWorkerSource), "service worker must be valid JavaScript before candidate publication");
 
 // Registration contract guard: age is stored on the trainee profile, while the
 // coach review panel must read it through trainee_id (not assume birth_date).
@@ -364,6 +366,20 @@ try {
   for (const viewport of [{ width: 375, height: 812 }, { width: 1365, height: 900 }]) {
     const context = await browser.newContext({ viewport });
     await context.addInitScript(() => {
+      window.__sehStartupVisibilityViolations = [];
+      const sampleStartupPaint = () => {
+        const body = document.body;
+        const screen = document.getElementById("authScreen");
+        const decided = screen && (screen.dataset.sehReady === "true" || screen.dataset.sehReady === "fallback" || (screen.style.display === "none" && !body?.classList.contains("locked")));
+        if (decided) return;
+        const page = document.querySelector(".page");
+        if (body && page) {
+          const style = getComputedStyle(page);
+          if (style.display !== "none" && style.visibility !== "hidden") window.__sehStartupVisibilityViolations.push({ visibility: style.visibility, display: style.display });
+        }
+        requestAnimationFrame(sampleStartupPaint);
+      };
+      requestAnimationFrame(sampleStartupPaint);
       const firstPaintObserver = new MutationObserver(() => {
         const screen = document.getElementById("authScreen");
         if (screen && window.__sehAuthFirstPaintVisibility === undefined) {
@@ -436,6 +452,18 @@ try {
       return !!host && host.dataset.sehReady !== "fallback" &&
         host.style.visibility === "visible" && !!host.shadowRoot?.querySelector("button");
     }, { timeout: 20000 });
+    await page.waitForFunction(() => {
+      const images = [...(document.getElementById("seh-auth-v2-host")?.shadowRoot?.querySelectorAll("img") || [])];
+      return images.length >= 2 && images.every(image => image.complete && image.naturalWidth > 0);
+    }, { timeout: 12000 });
+    const entryImageResults = await page.evaluate(() => {
+      const root = document.getElementById("seh-auth-v2-host")?.shadowRoot;
+      return [...(root?.querySelectorAll("img") || [])].map(image => ({ alt: image.alt, src: image.currentSrc || image.src, naturalWidth: image.naturalWidth, naturalHeight: image.naturalHeight }));
+    });
+    assert.ok(entryImageResults.some(image => image.alt.includes("ورزشکار") && image.naturalWidth > 0), "trainee entry portrait must load as a real image in Chromium");
+    assert.ok(entryImageResults.some(image => image.alt.includes("مربی") && image.naturalWidth > 0), "coach entry portrait must load as a real image in Chromium");
+    assert.equal(await page.evaluate(() => window.__sehStartupVisibilityViolations.length), 0, "dashboard shell must remain hidden throughout pre-auth startup");
+    console.log("PASS: trainee and coach entry portraits load; dashboard stays hidden throughout pre-auth startup.");
 
     const installAuthStub = async (scenario = "success") => page.evaluate(scenario => {
       const state = { calls: [], session: null, role: null, scenario };
