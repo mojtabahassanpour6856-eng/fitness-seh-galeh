@@ -86,6 +86,14 @@ assert.ok(recoveryAdapter.includes("crypto.randomUUID()") && recoveryAdapter.inc
   "recovery request id and claim token must use browser cryptographic randomness");
 assert.ok(recoveryAdapter.includes("window.sessionStorage") && recoveryAdapter.includes("claimToken"),
   "recovery capability must be held in tab-scoped session storage");
+const recoveryRequestImpl = recoveryAdapter.slice(
+  recoveryAdapter.indexOf("async function requestTraineeRecovery"),
+  recoveryAdapter.indexOf("async function getTraineeRecoveryCode")
+);
+assert.ok(recoveryRequestImpl.includes("readStoredRecovery()") &&
+  recoveryRequestImpl.includes("existing.phone === phone") &&
+  recoveryRequestImpl.includes("request_id: stored.requestId"),
+  "retry after a lost request response must reuse the existing claim instead of stranding a live request");
 assert.ok(recoveryAdapter.includes("action: 'request'") &&
   recoveryAdapter.includes("action: 'code'") && recoveryAdapter.includes("action: 'reset'"),
   "Auth V2 adapter must implement request, code retrieval, and reset actions");
