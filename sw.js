@@ -3,7 +3,7 @@
  */
 'use strict';
 
-const SHELL_CACHE_NAME = 'seh-shell-v24';
+const SHELL_CACHE_NAME = 'seh-shell-v25';
 const SHELL_ASSETS = [
   'auth-v2/dist/assets/auth-v2.js',
   'assets/auth/trainee-entry.png',
@@ -43,6 +43,7 @@ const SHELL_ASSETS = [
   'auth-v2/dist/assets/vazirmatn-latin-ext-800-normal-BzH3Tiwu.woff2',
   'auth-v2/dist/assets/vazirmatn-latin-ext-800-normal-HbVXW2Kv.woff',
   'auth-v2/dist/assets/index-BU5dMYa4.js',
+  'auth-v2/dist/assets/index-DhRrqw8N.js',
   'index.html',
   'manifest.json',
   'icon.svg',
