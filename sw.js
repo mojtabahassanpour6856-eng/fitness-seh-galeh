@@ -43,7 +43,7 @@ const SHELL_ASSETS = [
   'auth-v2/dist/assets/vazirmatn-latin-ext-700-normal-DMYLqBto.woff',
   'auth-v2/dist/assets/vazirmatn-latin-ext-800-normal-BzH3Tiwu.woff2',
   'auth-v2/dist/assets/vazirmatn-latin-ext-800-normal-HbVXW2Kv.woff',
-  'index.html',
+  'auth-v2/dist/assets/index-CTBtxBb-.js',\n  'index.html',
   'manifest.json',
   'icon.svg',
   'icon-192.png',
