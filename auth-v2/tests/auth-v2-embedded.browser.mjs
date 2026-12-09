@@ -93,21 +93,29 @@ try {
         host.style.visibility === "visible" && !!host.shadowRoot?.querySelector("button");
     }, { timeout: 20000 });
 
-    const installAuthStub = async () => page.evaluate(() => {
-      const state = { calls: [], session: null, role: null };
+    const installAuthStub = async (scenario = "success") => page.evaluate(scenario => {
+      const state = { calls: [], session: null, role: null, scenario };
       window.__authV2TestState = state;
       window.AUTH_SUPABASE = {
         auth: {
           async signInWithPassword(input) {
             state.calls.push({ method: "signInWithPassword", input });
+            if (state.scenario === "invalid-credentials" ||
+                (state.scenario === "legacy-phone" && input.email)) {
+              return { data: { user: null, session: null }, error: { message: "Invalid login credentials" } };
+            }
             const isTrainee = String(input.email || "").startsWith("trainee.") || !!input.phone;
-            state.role = isTrainee ? "trainee" : "coach";
-            const user = { id: isTrainee ? "test-trainee-user" : "test-coach-user", email: input.email || null };
+            state.role = state.scenario === "wrong-role" ? "coach" : (isTrainee ? "trainee" : "coach");
+            const user = { id: isTrainee ? "test-trainee-user" : "test-coach-user",
+              email: input.email || null, ...(input.phone ? { phone: input.phone } : {}) };
             state.session = { user, access_token: "mock-access-token", refresh_token: "mock-refresh-token" };
             return { data: { user, session: state.session }, error: null };
           },
           async setSession(session) {
             state.calls.push({ method: "setSession" });
+            if (state.scenario === "session-failure") {
+              return { data: { session: null }, error: { message: "mock session persistence failure" } };
+            }
             state.session = { ...state.session, ...session };
             return { data: { session: state.session }, error: null };
           },
@@ -137,7 +145,30 @@ try {
         if (bar) bar.style.display = "block";
         if (label) label.textContent = state.role === "trainee" ? "شاگرد آزمایشی" : "مربی آزمایشی";
       };
-    });
+    }, scenario);
+    const runTraineeFailureScenario = async (scenario, expectedText, expectedSignIns) => {
+      await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => {
+        const h = document.getElementById("seh-auth-v2-host");
+        return !!h && h.dataset.sehReady !== "fallback" && h.style.visibility === "visible" &&
+          !!h.shadowRoot?.querySelector("button");
+      }, { timeout: 20000 });
+      await installAuthStub(scenario);
+      const h = page.locator("#seh-auth-v2-host");
+      await h.getByRole("button", { name: /ورود شاگردان/ }).first().click();
+      await h.locator('input[type="tel"]').fill("09121234567");
+      await h.locator('input[type="password"]').fill("test-password-123");
+      await h.getByRole("button", { name: "ورود", exact: true }).click();
+      await h.getByRole("alert").waitFor({ timeout: 10000 });
+      const alertText = await h.getByRole("alert").innerText();
+      assert.ok(alertText.includes(expectedText), scenario + ": expected localized error text, got: " + alertText);
+      const calls = await page.evaluate(() => window.__authV2TestState.calls);
+      assert.equal(calls.filter(x => x.method === "signInWithPassword").length, expectedSignIns,
+        scenario + ": unexpected sign-in attempt count");
+      assert.equal(await page.locator("#authScreen").evaluate(el => getComputedStyle(el).display), "block",
+        scenario + ": failed login must keep the app login screen visible");
+      return calls;
+    };
     await installAuthStub();
     const host = page.locator("#seh-auth-v2-host");
     assert.equal(await host.isVisible(), true, "Auth V2 host must be visible");
@@ -169,7 +200,29 @@ try {
       "trainee alias login must verify the trainee profile role");
     assert.ok(traineeCalls.some(call => call.method === "finishLogin" && call.userId === "test-trainee-user"),
       "trainee adapter must hand the authenticated user to the host login flow");
-    console.log("PASS: trainee successful adapter flow with isolated Supabase stub at " + viewport.width + "px.");
+    console.log("PASS: trainee alias-email login flow at " + viewport.width + "px.");
+
+    const legacyCalls = await runTraineeFailureScenario("legacy-phone", "ورود", 2);
+    assert.ok(legacyCalls.some(x => x.method === "signInWithPassword" && x.input.phone === "+989121234567"),
+      "legacy phone fallback must use normalized E.164 phone");
+    assert.ok(legacyCalls.some(x => x.method === "finishLogin" && x.userId === "test-trainee-user"),
+      "legacy phone account must reach the host login flow");
+    console.log("PASS: legacy Phone Auth fallback at " + viewport.width + "px.");
+
+    const wrongRoleCalls = await runTraineeFailureScenario("wrong-role", "دسترسی شاگرد ندارد", 1);
+    assert.ok(wrongRoleCalls.some(x => x.method === "signOut"),
+      "wrong-role trainee alias must sign out the session");
+    console.log("PASS: trainee role mismatch is rejected and signed out.");
+
+    const invalidCalls = await runTraineeFailureScenario("invalid-credentials", "شماره موبایل یا رمز عبور اشتباه است", 2);
+    assert.equal(invalidCalls.some(x => x.method === "finishLogin"), false,
+      "invalid credentials must never reach finishLogin");
+    console.log("PASS: invalid credentials are rejected without dashboard handoff.");
+
+    const sessionCalls = await runTraineeFailureScenario("session-failure", "ذخیره نشست شاگرد ناموفق بود", 1);
+    assert.equal(sessionCalls.some(x => x.method === "finishLogin"), false,
+      "session persistence failure must never reach finishLogin");
+    console.log("PASS: session persistence failure blocks dashboard handoff.");
 
     await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => {
