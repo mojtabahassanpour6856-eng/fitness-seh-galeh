@@ -8,6 +8,7 @@ on:
       - integration/auth-v2-production-candidate-20261208
       - integration/auth-v2-login-only-20261208
       - integration/auth-v2-clean-release-20261209
+      - fix/auth-v2-images-first-paint-20261209
     paths:
       - 'auth-v2/src/**'
       - 'auth-v2/tests/**'
@@ -27,7 +28,7 @@ permissions:
 jobs:
   verify:
     # Manual runs and write-capable builds are restricted to isolated candidate branches.
-    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209')
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -68,6 +69,29 @@ jobs:
           test -n "$JS" && test -n "$CSS"
           cp "$JS" dist/assets/auth-v2.js
           echo "Generated stable entry and stylesheet."
+      - name: Sync service worker cache with built Auth V2 assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const swPath = '../sw.js';
+          let sw = fs.readFileSync(swPath, 'utf8');
+          const assets = fs.readdirSync('dist/assets')
+            .filter(name => fs.statSync('dist/assets/' + name).isFile())
+            .map(name => 'auth-v2/dist/assets/' + name);
+          const missing = assets.filter(asset => !sw.includes("'" + asset + "'"));
+          if (missing.length) {
+            const marker = "  'index.html',";
+            if (!sw.includes(marker)) throw new Error('Service worker asset insertion marker missing');
+            sw = sw.replace(marker, missing.map(asset => "  '" + asset + "',").join('\\n') + '\\n' + marker);
+            sw = sw.replace(/seh-shell-v(\\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
+            fs.writeFileSync(swPath, sw);
+            console.log('Added ' + missing.length + ' built assets and incremented shell cache version.');
+          } else {
+            console.log('Service worker already lists every built Auth V2 asset.');
+          }
+          NODE
       - name: Verify candidate app shell wiring
         shell: bash
         run: |
@@ -110,12 +134,12 @@ jobs:
         run: |
           set -euo pipefail
           case "${GITHUB_REF_NAME}" in
-            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209) ;;
+            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209|fix/auth-v2-images-first-paint-20261209) ;;
             *) echo "Refusing to write generated bundles outside isolated candidate branches."; exit 1 ;;
           esac
           git -C .. config user.name "github-actions[bot]"
           git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C .. add -f auth-v2/dist
+          git -C .. add -f auth-v2/dist sw.js
           if git -C .. diff --cached --quiet; then
             echo "No bundle changes."
           else
