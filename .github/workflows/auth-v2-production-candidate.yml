@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fq 'seh-auth-first-paint-guard' ../index.html
+          grep -Fq '#authScreen{position:fixed;inset:0;background:#050a11;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;visibility:hidden}' ../index.html
           grep -Fq './auth-v2/dist/assets/auth-v2.js' ../index.html
           grep -Fq 'seh-auth-v2-host' dist/assets/auth-v2.js
           echo "Candidate app shell points to the built Auth V2 entry."
