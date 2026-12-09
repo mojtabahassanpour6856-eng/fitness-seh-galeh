@@ -47,6 +47,30 @@ assert.ok(!coachReviewSource.includes("123456") && !coachReviewSource.includes("
 assert.ok(hostHtml.includes("value!==null&&value!==undefined&&value!==''"),
   "schedule application must not overwrite existing profile fields with empty request values");
 console.log("PASS: trainee registration data contract and coach approval messaging are aligned.");
+
+// Alias-email registration/login contract guard. New accounts must be created
+// with the same deterministic alias that Auth V2 uses for sign-in; legacy
+// Phone Auth remains a login fallback only.
+assert.ok(registrationFunction.includes("email: await authAliasForPhone(p)"),
+  "new trainee registration must create the deterministic email alias");
+assert.ok(registrationFunction.includes("email_confirm: true"),
+  "alias email must be confirmed for password sign-in");
+assert.ok(!registrationFunction.includes("phone_confirm: true"),
+  "new registrations must not silently use legacy Phone Auth creation");
+assert.ok(registrationFunction.includes("user_metadata: { full_name: name, phone: p, role: \"trainee\""),
+  "registration must preserve the trainee phone and role in Auth metadata");
+assert.ok(registrationAdapter.includes("email: await authAliasForPhone(phone)"),
+  "trainee login must use the same deterministic email alias");
+assert.ok(registrationAdapter.includes("signInWithPassword({ phone, password })"),
+  "legacy Phone Auth login compatibility must remain available");
+assert.ok(hostHtml.includes("if(user && user.phone){"),
+  "legacy phone-auth sessions must continue through the host trainee handler");
+assert.ok(hostHtml.includes("if(rows.length&&rows[0].role==='trainee'){await setupTraineeAuth(user);return;}"),
+  "alias-email trainee sessions must route through the host trainee handler");
+assert.ok(hostHtml.includes("c.approval_status && c.approval_status!=='active'"),
+  "pending trainee accounts must be blocked from the trainee dashboard");
+console.log("PASS: alias-email registration, trainee login, legacy compatibility, and approval gate are aligned.");
+
 const traineeAuthStart = hostHtml.indexOf("async function setupTraineeAuth(user)");
 assert.notEqual(traineeAuthStart, -1, "host trainee auth handler must exist");
 const traineeAuthEnd = hostHtml.indexOf("\n  }", traineeAuthStart);
