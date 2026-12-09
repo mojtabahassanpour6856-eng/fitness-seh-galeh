@@ -1,0 +1,3 @@
+import React from 'react';
+type Props={label:string;name:string;value:string;onChange:(v:string)=>void;error?:string|null;icon?:React.ReactNode;disabled?:boolean;[key:string]:any};
+export const FormField:React.FC<Props>=({label,name,value,onChange,error,icon,disabled,...rest})=><label className="flex flex-col gap-1.5 text-right text-xs text-[#D4D4D8]">{label}<span className="flex items-center gap-2 rounded-xl border border-white/10 bg-[#0D0D10] px-3"><input {...rest} id={name} name={name} value={value} disabled={disabled} onChange={e=>onChange(e.target.value)} className="w-full bg-transparent py-3 text-sm text-white outline-none" />{icon}</span>{error&&<span role="alert" className="text-[#FCA5A5]">{error}</span>}</label>;
