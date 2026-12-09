@@ -60,7 +60,15 @@ Deno.serve(async (req: Request) => {
     const sessions = Number(b.weekly_sessions);
     const days = optionalText(b.training_days, 120);
     const time = String(b.training_time || "").slice(0, 5);
-    const preferredTimeSlot = String(b.preferred_time_slot || "").trim();
+    const rawPreferredTimeSlot = String(b.preferred_time_slot || "").normalize("NFKC")
+      .replace(/[ي]/g, "ی").replace(/[ك]/g, "ک").replace(/[\\u200c\\s]/g, "");
+    const slotAliases: Record<string, string> = {
+      "صبح": "صبح", "ظهر": "ظهر", "عصر": "عصر", "شب": "شب"
+    };
+    const preferredTimeSlot = slotAliases[rawPreferredTimeSlot] ||
+      (Number(time.slice(0, 2)) >= 5 && Number(time.slice(0, 2)) < 11 ? "صبح" :
+       Number(time.slice(0, 2)) >= 11 && Number(time.slice(0, 2)) < 15 ? "ظهر" :
+       Number(time.slice(0, 2)) >= 15 && Number(time.slice(0, 2)) < 20 ? "عصر" : "شب");
 
     if (name.length < 2 || name.length > 120) return json({ error: "نام معتبر نیست." }, 400);
     if (!/^\+989\d{9}$/.test(p)) return json({ error: "شماره موبایل معتبر نیست." }, 400);
