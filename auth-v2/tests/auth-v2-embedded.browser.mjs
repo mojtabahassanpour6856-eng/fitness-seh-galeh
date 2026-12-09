@@ -171,7 +171,7 @@ try {
       "trainee adapter must hand the authenticated user to the host login flow");
     console.log("PASS: trainee successful adapter flow with isolated Supabase stub at " + viewport.width + "px.");
 
-    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => {
       const host = document.getElementById("seh-auth-v2-host");
       return !!host && host.dataset.sehReady !== "fallback" && host.style.visibility === "visible" &&
