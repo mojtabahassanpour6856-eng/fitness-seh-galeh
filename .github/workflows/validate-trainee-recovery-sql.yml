@@ -8,6 +8,7 @@ on:
       - integration/auth-v2-clean-release-20261209
     paths:
       - "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
+      - "supabase/migrations/20261209143000_add_auth_v2_registration_fields.sql"
       - ".github/workflows/validate-trainee-recovery-sql.yml"
   pull_request:
     branches:
@@ -45,13 +46,15 @@ jobs:
           from pathlib import Path
           from pglast import parse_sql
 
-          migration = Path(
-              "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
-          )
-          sql = migration.read_text(encoding="utf-8")
-          statements = parse_sql(sql)
-          if not statements:
-              raise SystemExit("Migration contains no SQL statements.")
-          print(f"PostgreSQL parser accepted {len(statements)} top-level statements.")
+          migrations = [
+              Path("supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"),
+              Path("supabase/migrations/20261209143000_add_auth_v2_registration_fields.sql"),
+          ]
+          for migration in migrations:
+              sql = migration.read_text(encoding="utf-8")
+              statements = parse_sql(sql)
+              if not statements:
+                  raise SystemExit(f"{migration} contains no SQL statements.")
+              print(f"{migration}: PostgreSQL parser accepted {len(statements)} top-level statements.")
           print("No database connection was opened; SQL was not executed.")
           PY
