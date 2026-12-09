@@ -149,6 +149,14 @@ async function registerTrainee(payload: TraineeRegisterPayload): Promise<Prototy
   if (!client.functions?.invoke) throw new Error('سرویس ثبت درخواست عضویت در دسترس نیست.');
   const phone = normalizedPhone(payload.mobile);
   const trainingTime = normalizeDigits(payload.trainingTime || '').trim();
+  const normalizeSlot = (value: string) => value.normalize('NFKC').replace(/[ي]/g, 'ی').replace(/[ك]/g, 'ک').replace(/[\\u200c\\s]/g, '');
+  const rawSlot = normalizeSlot(String(payload.preferredTimeSlot || ''));
+  const slotAliases: Record<string, string> = {
+    'صبح': 'صبح', 'ظهر': 'ظهر', 'عصر': 'عصر', 'شب': 'شب',
+  };
+  const hour = Number(trainingTime.slice(0, 2));
+  const preferredTimeSlot = slotAliases[rawSlot] ||
+    (hour >= 5 && hour < 11 ? 'صبح' : hour >= 11 && hour < 15 ? 'ظهر' : hour >= 15 && hour < 20 ? 'عصر' : 'شب');
   const response = await client.functions.invoke('trainee-registration-request', {
     body: {
       full_name: payload.fullName.trim(),
@@ -157,7 +165,7 @@ async function registerTrainee(payload: TraineeRegisterPayload): Promise<Prototy
       weekly_sessions: payload.preferredDays.length,
       training_days: payload.preferredDays.join('، '),
       training_time: trainingTime,
-      preferred_time_slot: payload.preferredTimeSlot,
+      preferred_time_slot: preferredTimeSlot,
       age: Number(normalizeDigits(payload.age)),
       height: Number(normalizeDigits(payload.heightCm)),
       current_weight: Number(normalizeDigits(payload.weightKg)),
