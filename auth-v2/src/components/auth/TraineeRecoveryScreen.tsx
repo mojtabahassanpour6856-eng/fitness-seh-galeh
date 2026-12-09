@@ -26,7 +26,7 @@ export const TraineeRecoveryScreen: React.FC<Props> = ({onBackToLogin}) => {
       if(!raw)return;
       const saved=JSON.parse(raw);
       if(saved?.phone&&saved?.requestId&&saved?.claimToken&&Date.now()-Number(saved.createdAt)<24*60*60*1000){
-        setMobile(String(saved.phone).replace(/^\\+98/,'0'));
+        setMobile(String(saved.phone).replace(/^\+98/,'0'));
         setStage('pending');
         setMessage('درخواست قبلی در همین نشست پیدا شد. پس از تأیید مربی، وضعیت را بررسی کنید.');
       }
