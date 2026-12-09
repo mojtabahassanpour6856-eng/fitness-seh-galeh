@@ -15,6 +15,7 @@ on:
       - main
     paths:
       - "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
+      - "supabase/migrations/20261209143000_add_auth_v2_registration_fields.sql"
       - ".github/workflows/validate-trainee-recovery-sql.yml"
   workflow_dispatch:
 
