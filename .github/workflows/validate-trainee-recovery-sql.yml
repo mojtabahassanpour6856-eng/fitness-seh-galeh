@@ -1,18 +1,21 @@
-name: Validate trainee password recovery SQL syntax
-# Parser-only guard: deliberately has no database credentials or execution step.
+name: Validate Auth V2 recovery and registration SQL syntax
+# Parser-only guard: no database credentials, connection, or SQL execution.
 
 on:
   push:
     branches:
       - integration/auth-v2-login-only-20261208
+      - audit/registration-migrations-20261209
     paths:
       - "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
+      - "supabase/migrations/20261209130000_restore_trainee_registration_schema.sql"
       - ".github/workflows/validate-trainee-recovery-sql.yml"
   pull_request:
     branches:
       - main
     paths:
       - "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
+      - "supabase/migrations/20261209130000_restore_trainee_registration_schema.sql"
       - ".github/workflows/validate-trainee-recovery-sql.yml"
   workflow_dispatch:
 
@@ -20,8 +23,8 @@ permissions:
   contents: read
 
 jobs:
-  parse-migration:
-    if: github.event_name != 'pull_request' || github.head_ref == 'integration/auth-v2-login-only-20261208'
+  parse-migrations:
+    if: github.event_name != 'pull_request' || contains(fromJSON('["integration/auth-v2-login-only-20261208","audit/registration-migrations-20261209"]'), github.head_ref)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -38,19 +41,21 @@ jobs:
       - name: Install PostgreSQL SQL parser
         run: python -m pip install --disable-pip-version-check pglast
 
-      - name: Parse migration without executing SQL
+      - name: Parse both migrations without executing SQL
         run: |
           python - <<'PY'
           from pathlib import Path
           from pglast import parse_sql
 
-          migration = Path(
-              "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
-          )
-          sql = migration.read_text(encoding="utf-8")
-          statements = parse_sql(sql)
-          if not statements:
-              raise SystemExit("Migration contains no SQL statements.")
-          print(f"PostgreSQL parser accepted {len(statements)} top-level statements.")
-          print("No database connection was opened; SQL was not executed.")
+          migrations = [
+              Path("supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"),
+              Path("supabase/migrations/20261209130000_restore_trainee_registration_schema.sql"),
+          ]
+          for migration in migrations:
+              sql = migration.read_text(encoding="utf-8")
+              statements = parse_sql(sql)
+              if not statements:
+                  raise SystemExit(f"{migration}: no SQL statements found")
+              print(f"{migration}: PostgreSQL parser accepted {len(statements)} statements.")
+          print("No database connection was opened; neither migration was executed.")
           PY
