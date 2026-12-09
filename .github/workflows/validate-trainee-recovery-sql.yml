@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - integration/auth-v2-login-only-20261208
+      - integration/auth-v2-clean-release-20261209
     paths:
       - "supabase/migrations/20261209120000_restore_trainee_password_recovery_schema.sql"
       - ".github/workflows/validate-trainee-recovery-sql.yml"
@@ -21,7 +22,7 @@ permissions:
 
 jobs:
   parse-migration:
-    if: github.event_name != 'pull_request' || github.head_ref == 'integration/auth-v2-login-only-20261208'
+    if: github.event_name != 'pull_request' || (github.head_ref == 'integration/auth-v2-login-only-20261208' || github.head_ref == 'integration/auth-v2-clean-release-20261209')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
