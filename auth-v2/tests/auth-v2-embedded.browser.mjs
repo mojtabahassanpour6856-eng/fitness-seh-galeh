@@ -6,6 +6,25 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+
+// Guard the real host handoff's pre-linked trainee path: an already matching
+// auth_user_id must bypass the account-link PATCH entirely.
+const hostHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const traineeAuthStart = hostHtml.indexOf("async function setupTraineeAuth(user)");
+assert.notEqual(traineeAuthStart, -1, "host trainee auth handler must exist");
+const traineeAuthEnd = hostHtml.indexOf("\n  }", traineeAuthStart);
+assert.notEqual(traineeAuthEnd, -1, "host trainee auth handler must have a closing boundary");
+const traineeAuthSource = hostHtml.slice(traineeAuthStart, traineeAuthEnd);
+const prelinkedGuard = traineeAuthSource.indexOf(
+  "if(String(c.auth_user_id||'')!==String(user.id))"
+);
+const accountLinkPatch = traineeAuthSource.indexOf(
+  "sbWrite(`/trainees?id=eq.${encodeURIComponent(c.id)}`,'PATCH'"
+);
+assert.ok(prelinkedGuard >= 0, "pre-linked trainee identity guard must exist");
+assert.ok(accountLinkPatch > prelinkedGuard,
+  "trainee account-link PATCH must remain behind the auth_user_id mismatch guard");
+console.log("PASS: pre-linked trainee account path is guarded against an unnecessary PATCH.");
 const mime = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
