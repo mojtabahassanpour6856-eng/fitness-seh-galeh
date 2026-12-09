@@ -1,4 +1,7 @@
 name: Auth V2 production candidate checks
+concurrency:
+  group: auth-v2-candidate-${{ github.ref }}
+  cancel-in-progress: false
 on:
   push:
     branches:
@@ -14,6 +17,7 @@ on:
       - 'auth-v2/package-lock.json'
       - 'auth-v2/vite.config.ts'
       - 'supabase/functions/trainee-registration-request/**'
+      - 'supabase/functions/trainee-password-recovery-preauth/**'
       - '.github/workflows/auth-v2-production-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -39,6 +43,8 @@ jobs:
           deno-version: v2.x
       - name: Type-check registration Edge Function
         run: deno check ../supabase/functions/trainee-registration-request/index.ts
+      - name: Type-check pre-auth recovery Edge Function
+        run: deno check ../supabase/functions/trainee-password-recovery-preauth/index.ts
       - name: Install locked dependencies
         run: npm ci --legacy-peer-deps
       - name: TypeScript check
@@ -102,5 +108,7 @@ jobs:
             echo "No bundle changes."
           else
             git -C .. commit -m "Build embedded Auth V2 bundle for production candidate"
+            git -C .. fetch origin "${GITHUB_REF_NAME}"
+            git -C .. rebase "origin/${GITHUB_REF_NAME}"
             git -C .. push origin "HEAD:${GITHUB_REF_NAME}"
           fi
