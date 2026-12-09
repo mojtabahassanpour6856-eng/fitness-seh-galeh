@@ -21,4 +21,3 @@ export const TraineeRecoveryScreen: React.FC<Props> = ({onBackToLogin}) => (
     </div>
   </div>
 );
-};
