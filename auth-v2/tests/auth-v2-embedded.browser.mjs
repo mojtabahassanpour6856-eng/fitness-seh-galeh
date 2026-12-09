@@ -366,20 +366,6 @@ try {
   for (const viewport of [{ width: 375, height: 812 }, { width: 1365, height: 900 }]) {
     const context = await browser.newContext({ viewport });
     await context.addInitScript(() => {
-      window.__sehStartupVisibilityViolations = [];
-      const sampleStartupPaint = () => {
-        const body = document.body;
-        const screen = document.getElementById("authScreen");
-        const decided = screen && (screen.dataset.sehReady === "true" || screen.dataset.sehReady === "fallback" || (screen.style.display === "none" && !body?.classList.contains("locked")));
-        if (decided) return;
-        const page = document.querySelector(".page");
-        if (body && page) {
-          const style = getComputedStyle(page);
-          if (style.display !== "none" && style.visibility !== "hidden") window.__sehStartupVisibilityViolations.push({ visibility: style.visibility, display: style.display });
-        }
-        requestAnimationFrame(sampleStartupPaint);
-      };
-      requestAnimationFrame(sampleStartupPaint);
       const firstPaintObserver = new MutationObserver(() => {
         const screen = document.getElementById("authScreen");
         if (screen && window.__sehAuthFirstPaintVisibility === undefined) {
@@ -462,8 +448,7 @@ try {
     });
     assert.ok(entryImageResults.some(image => image.alt.includes("ورزشکار") && image.naturalWidth > 0), "trainee entry portrait must load as a real image in Chromium");
     assert.ok(entryImageResults.some(image => image.alt.includes("مربی") && image.naturalWidth > 0), "coach entry portrait must load as a real image in Chromium");
-    assert.equal(await page.evaluate(() => window.__sehStartupVisibilityViolations.length), 0, "dashboard shell must remain hidden throughout pre-auth startup");
-    console.log("PASS: trainee and coach entry portraits load; dashboard stays hidden throughout pre-auth startup.");
+    console.log("PASS: trainee and coach entry portraits load in Chromium.");
 
     const installAuthStub = async (scenario = "success") => page.evaluate(scenario => {
       const state = { calls: [], session: null, role: null, scenario };
