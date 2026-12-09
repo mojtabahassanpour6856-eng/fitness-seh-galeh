@@ -14845,70 +14845,6 @@ window.sehResetTurnstile=function(){};
     el.style.color=ok?'#8be0b5':'#ffb4a8';
   }
   function client(){return window.AUTH_SUPABASE;}
-  function addStudentRecovery(){
-    /* There are legacy duplicate traineeLoginBox IDs in the page. Always attach
-       recovery to the currently visible login box, not the first hidden legacy copy. */
-    const boxes=Array.from(document.querySelectorAll('[id="traineeLoginBox"]'));
-    if(!boxes.length)return;
-    const visible=boxes.filter(b=>!b.classList.contains('hide')&&b.getClientRects().length>0);
-    const box=visible[visible.length-1]||boxes[boxes.length-1];
-    let panel=$('sehRecoveryStudentPanel');
-    if(!panel){panel=document.createElement('div');panel.id='sehRecoveryStudentPanel';}
-    if(panel.parentElement!==box)box.appendChild(panel);
-    if(panel.dataset.sehRecoveryBound==='1')return;
-    panel.id='sehRecoveryStudentPanel';
-    panel.className='trainee-auth-block';
-    panel.innerHTML=
-      '<h3>🔑 بازیابی رمز با تأیید مربی</h3>'+
-      '<p class="muted">بدون پیامک: درخواست را بفرستید. پس از تأیید مربی، فقط کد چهاررقمی را از مربی بگیرید.</p>'+
-      '<label for="sehRecoveryPhone">شماره موبایل ثبت‌شده</label><input id="sehRecoveryPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09121234567">'+
-      '<button type="button" id="sehRecoveryRequestBtn">📨 درخواست بازیابی رمز</button>'+
-      '<div id="sehRecoveryRequestStatus" role="status" style="display:none;white-space:pre-wrap;line-height:1.8;margin-top:8px"></div>'+
-      '<hr style="border-color:#344b60;margin:14px 0">'+
-      '<h3>🔐 تعیین رمز جدید</h3>'+
-      '<label for="sehRecoveryCode">کد ۴ رقمی بازیابی</label><input id="sehRecoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="کد دریافت‌شده از مربی">'+
-      '<label for="sehRecoveryNewPassword">رمز جدید (حداقل ۸ کاراکتر)</label><input id="sehRecoveryNewPassword" type="password" autocomplete="new-password" minlength="8" placeholder="رمز جدید">'+
-      '<label for="sehRecoveryNewPassword2">تکرار رمز جدید</label><input id="sehRecoveryNewPassword2" type="password" autocomplete="new-password" minlength="8" placeholder="تکرار رمز جدید">'+
-      '<button type="button" id="sehRecoveryResetBtn">🔒 ذخیره رمز جدید</button>'+
-      '<div id="sehRecoveryResetStatus" role="status" style="display:none;white-space:pre-wrap;line-height:1.8;margin-top:8px"></div>';
-    /* Keep recovery outside the replaceable login form, but inside the active auth box. */
-    panel.dataset.sehRecoveryBound='1';
-    const loginPhone=box.querySelector('#traineePhoneLogin');
-    $('sehRecoveryPhone').value=loginPhone?.value||'';
-    loginPhone?.addEventListener('change',()=>{if(!$('sehRecoveryPhone').value)$('sehRecoveryPhone').value=loginPhone.value;});
-    $('sehRecoveryRequestBtn').addEventListener('click',async()=>{
-      const btn=$('sehRecoveryRequestBtn'),phone=phoneNorm($('sehRecoveryPhone').value);
-      if(!/^\+989\d{9}$/.test(phone)){message('sehRecoveryRequestStatus','شماره موبایل معتبر نیست؛ مانند 09121234567 وارد کنید.',false);return;}
-      if(!client()?.functions?.invoke){message('sehRecoveryRequestStatus','ارتباط با سامانه آماده نیست؛ صفحه را تازه‌سازی کنید.',false);return;}
-      btn.disabled=true;btn.textContent='⏳ در حال ارسال…';
-      try{
-        const {data,error}=await client().functions.invoke('trainee-password-recovery',{body:{action:'request',phone}});
-        if(error)throw error;if(data?.error)throw new Error(data.error);
-        message('sehRecoveryRequestStatus',data?.message||'درخواست ارسال شد. پس از بررسی مربی پیگیری کنید.',true);
-      }catch(e){console.error('[seh recovery request]',e);message('sehRecoveryRequestStatus','ارسال درخواست انجام نشد: '+(e?.message||String(e)),false);}
-      finally{btn.disabled=false;btn.textContent='📨 درخواست بازیابی رمز';}
-    });
-    $('sehRecoveryResetBtn').addEventListener('click',async()=>{
-      const btn=$('sehRecoveryResetBtn'),phone=phoneNorm($('sehRecoveryPhone').value);
-      const code=$('sehRecoveryCode').value.trim().replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-      const new_password=$('sehRecoveryNewPassword').value||'',repeat=$('sehRecoveryNewPassword2').value||'';
-      if(!/^\+989\d{9}$/.test(phone)){message('sehRecoveryResetStatus','شماره موبایل ثبت‌شده را درست وارد کنید.',false);return;}
-      if(!/^\d{4}$/.test(code)){message('sehRecoveryResetStatus','کد بازیابی باید ۴ رقم باشد.',false);return;}
-      if(new_password.length<8||new_password.length>128){message('sehRecoveryResetStatus','رمز جدید باید بین ۸ تا ۱۲۸ کاراکتر باشد.',false);return;}
-      if(new_password!==repeat){message('sehRecoveryResetStatus','رمز جدید و تکرار آن یکسان نیستند.',false);return;}
-      btn.disabled=true;btn.textContent='⏳ در حال ذخیره…';
-      try{
-        const {data,error}=await client().functions.invoke('trainee-password-recovery',{body:{action:'reset',phone,code,new_password}});
-        if(error)throw error;if(data?.error)throw new Error(data.error);
-        message('sehRecoveryResetStatus',data?.message||'رمز جدید ذخیره شد؛ اکنون وارد شوید.',true);
-        $('traineePhoneLogin').value=$('sehRecoveryPhone').value;
-        $('traineeLoginPassword').value=new_password;
-        $('sehRecoveryCode').value='';
-        $('sehRecoveryNewPassword').value='';$('sehRecoveryNewPassword2').value='';
-      }catch(e){console.error('[seh recovery reset]',e);message('sehRecoveryResetStatus','تغییر رمز انجام نشد: '+(e?.message||String(e)),false);}
-      finally{btn.disabled=false;btn.textContent='🔒 ذخیره رمز جدید';}
-    });
-  }
   function addCoachRecovery(){
     const base=$('registrationRequestsPanel');
     if(!base||$('sehCoachRecoveryPanel'))return;
@@ -14967,7 +14903,6 @@ window.sehResetTurnstile=function(){};
     return /\|\s*مربی\s*$/.test(text) || (window.authProfile&&window.authProfile.role==='coach');
   }
   function update(){
-    addStudentRecovery();
     const panel=$('sehCoachRecoveryPanel');
     if(isCoach()){
       addCoachRecovery();
