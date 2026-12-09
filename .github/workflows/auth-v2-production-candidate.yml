@@ -18,6 +18,7 @@ on:
       - 'auth-v2/vite.config.ts'
       - 'supabase/functions/trainee-registration-request/**'
       - 'supabase/functions/trainee-password-recovery-preauth/**'
+      - 'supabase/functions/trainee-password-recovery/**'
       - '.github/workflows/auth-v2-production-candidate.yml'
   workflow_dispatch:
 permissions:
@@ -45,6 +46,8 @@ jobs:
         run: deno check ../supabase/functions/trainee-registration-request/index.ts
       - name: Type-check pre-auth recovery Edge Function
         run: deno check ../supabase/functions/trainee-password-recovery-preauth/index.ts
+      - name: Type-check coach and legacy recovery Edge Function candidate
+        run: deno check ../supabase/functions/trainee-password-recovery/index.ts
       - name: Install locked dependencies
         run: npm ci --legacy-peer-deps
       - name: TypeScript check
