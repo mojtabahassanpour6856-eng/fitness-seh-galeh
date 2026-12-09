@@ -86,7 +86,7 @@ jobs:
           echo "Relocatable Auth V2 bundle verified."
       - name: Install isolated browser test runtime
         run: |
-          npm install --no-save --package-lock=false playwright
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright
           npx playwright install --with-deps chromium
       - name: Test embedded Auth V2 in Chromium without external services
         run: node tests/auth-v2-embedded.browser.mjs
