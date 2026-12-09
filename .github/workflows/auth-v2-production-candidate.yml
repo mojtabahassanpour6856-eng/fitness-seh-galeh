@@ -22,9 +22,13 @@ on:
       - '.github/workflows/auth-v2-production-candidate.yml'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   verify:
+    # Manual runs and write-capable builds are restricted to isolated candidate branches.
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || github.ref_name == 'integration/auth-v2-login-only-20261208'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -104,6 +108,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          case "${GITHUB_REF_NAME}" in
+            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208) ;;
+            *) echo "Refusing to write generated bundles outside isolated candidate branches."; exit 1 ;;
+          esac
           git -C .. config user.name "github-actions[bot]"
           git -C .. config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C .. add -f auth-v2/dist
