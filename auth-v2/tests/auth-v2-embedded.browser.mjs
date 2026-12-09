@@ -29,6 +29,13 @@ try {
   for (const viewport of [{ width: 375, height: 812 }, { width: 1365, height: 900 }]) {
     const context = await browser.newContext({ viewport });
     await context.addInitScript(() => {
+      const firstPaintObserver = new MutationObserver(() => {
+        const screen = document.getElementById("authScreen");
+        if (screen && window.__sehAuthFirstPaintVisibility === undefined) {
+          window.__sehAuthFirstPaintVisibility = getComputedStyle(screen).visibility;
+        }
+      });
+      firstPaintObserver.observe(document, { childList: true, subtree: true });
       const state = { calls: [], session: null, role: null };
       const auth = {
         async signInWithPassword(input) {
@@ -87,6 +94,8 @@ try {
     page.on("request", r => { if (!r.url().startsWith(base)) diagnostics.externalRequests.push(r.url()); });
     await page.route("https://**/*", route => route.abort());
     await page.goto(base + "/index.html", { waitUntil: "domcontentloaded" });
+    assert.equal(await page.evaluate(() => window.__sehAuthFirstPaintVisibility), "hidden",
+      "legacy auth card must remain hidden before the Auth V2 module mounts");
     await page.waitForFunction(() => {
       const host = document.getElementById("seh-auth-v2-host");
       return !!host && host.dataset.sehReady !== "fallback" &&
