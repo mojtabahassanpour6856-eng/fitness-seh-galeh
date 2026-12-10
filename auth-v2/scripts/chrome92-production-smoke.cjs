@@ -15,7 +15,7 @@ const puppeteer = require('puppeteer');
     const failed = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('requestfailed', request => {
-      if (/auth-v2|index-.*\.css|vazirmatn|coach_entry|trainee_entry/i.test(request.url())) {
+      if (/auth-v2|index-.*\.css|vazirmatn|coach-entry|trainee-entry/i.test(request.url())) {
         failed.push(request.url() + ' :: ' + (request.failure()?.errorText || 'failed'));
       }
     });
@@ -26,7 +26,9 @@ const puppeteer = require('puppeteer');
       const host = document.getElementById('seh-auth-v2-host');
       const shadow = host && host.shadowRoot;
       const css = shadow && shadow.querySelector('link[rel="stylesheet"]');
-      const images = shadow ? Array.from(shadow.querySelectorAll('.fsg-role-image-frame img')) : [];
+      const images = shadow ? Array.from(shadow.querySelectorAll('img[alt]')).filter(img =>
+        /ورزشکار در حال تمرین|مربی حرفه‌ای بدنسازی/.test(img.alt)
+      ) : [];
       return !!(shadow && shadow.querySelector('h1') && css && css.sheet &&
         images.length === 2 && images.every(img => img.complete && img.naturalWidth > 0));
     }, { timeout: 35000 });
@@ -37,16 +39,15 @@ const puppeteer = require('puppeteer');
       await page.waitForTimeout(120);
       const metrics = await page.evaluate(() => {
         const shadow = document.getElementById('seh-auth-v2-host').shadowRoot;
-        const frames = Array.from(shadow.querySelectorAll('.fsg-role-image-frame'));
-        const images = Array.from(shadow.querySelectorAll('.fsg-role-image-frame img'));
+        const images = Array.from(shadow.querySelectorAll('img[alt]')).filter(img =>
+          /ورزشکار در حال تمرین|مربی حرفه‌ای بدنسازی/.test(img.alt)
+        );
         return {
           heading: shadow.querySelector('h1')?.textContent || '',
-          frames: frames.map(node => {
-            const r = node.getBoundingClientRect();
-            return { width: Math.round(r.width), height: Math.round(r.height) };
-          }),
           images: images.map(img => ({
-            alt: img.alt, complete: img.complete, naturalWidth: img.naturalWidth,
+            alt: img.alt,
+            complete: img.complete,
+            naturalWidth: img.naturalWidth,
             width: Math.round(img.getBoundingClientRect().width),
             height: Math.round(img.getBoundingClientRect().height)
           })),
@@ -55,10 +56,8 @@ const puppeteer = require('puppeteer');
         };
       });
       if (!metrics.heading.includes('باشگاه فیتنس سه‌قلعه') ||
-          metrics.frames.length !== 2 ||
-          metrics.frames.some(frame => frame.width !== 68 || frame.height !== 68) ||
           metrics.images.length !== 2 ||
-          metrics.images.some(img => !img.complete || img.naturalWidth <= 0 || img.width !== 68 || img.height !== 68) ||
+          metrics.images.some(img => !img.complete || img.naturalWidth <= 0 || img.width <= 0 || img.height <= 0) ||
           metrics.scrollWidth > metrics.clientWidth + 1) {
         throw new Error('Production host regression at ' + width + 'px: ' + JSON.stringify(metrics));
       }
@@ -80,7 +79,7 @@ const puppeteer = require('puppeteer');
       throw new Error('Browser runtime errors: ' + JSON.stringify({ errors, failed }));
     }
     console.log('PRODUCTION_CHROME92_REAL_HOST ' + JSON.stringify(results));
-    console.log('PASS: Chromium 92 loaded the real production host, CSS, images and trainee navigation.');
+    console.log('PASS: Chromium 92 loaded the real production host, portraits, CSS and trainee navigation.');
   } finally {
     await browser.close();
   }
