@@ -12700,7 +12700,7 @@ body.workout-output.workout-compact{
  document.addEventListener('click',function(e){
    var node=e.target&&e.target.closest&&e.target.closest('[onclick]');
    var handler=node&&String(node.getAttribute('onclick')||'');
-   if(node&&/dashOpen\s*\(/.test(handler)&&/activity/.test(handler)&&role()==='trainee'){
+   if(node&&/dashOpen\s*\(/.test(handler)&&/activity/.test(handler)&&role()==='trainee'){activityView=true;[0,80,250,700].forEach(function(ms){setTimeout(isolate,ms);});}
  },true);
  if(typeof MutationObserver!=='undefined'&&document.body){
   new MutationObserver(function(){if(activityView&&role()==='trainee')setTimeout(isolate,0);}).observe(document.body,{childList:true,subtree:true});
