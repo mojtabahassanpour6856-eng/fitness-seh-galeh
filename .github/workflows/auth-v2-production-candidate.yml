@@ -9,6 +9,7 @@ on:
       - integration/auth-v2-login-only-20261208
       - integration/auth-v2-clean-release-20261209
       - fix/auth-v2-images-first-paint-20261209
+      - fix/auth-v2-chrome92-production-20261210
     paths:
       - 'auth-v2/src/**'
       - 'auth-v2/tests/**'
@@ -18,6 +19,9 @@ on:
       - 'auth-v2/package.json'
       - 'auth-v2/package-lock.json'
       - 'auth-v2/vite.config.ts'
+      - 'auth-v2/postcss.config.cjs'
+      - 'auth-v2/tailwind.config.cjs'
+      - 'auth-v2/scripts/**'
       - 'supabase/functions/trainee-registration-request/**'
       - 'supabase/functions/trainee-password-recovery-preauth/**'
       - 'supabase/functions/trainee-password-recovery/**'
@@ -28,7 +32,7 @@ permissions:
 jobs:
   verify:
     # Manual runs and write-capable builds are restricted to isolated candidate branches.
-    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209')
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209' || github.ref_name == 'fix/auth-v2-chrome92-production-20261210')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -60,15 +64,15 @@ jobs:
         run: npm run lint
       - name: Vite production build
         run: npm run build
-      - name: Create stable embedded JavaScript entry
+      - name: Verify deterministic embedded Auth V2 entry
         shell: bash
         run: |
           set -euo pipefail
-          JS="$(find dist/assets -maxdepth 1 -type f -name '*.js' -print -quit)"
-          CSS="$(find dist/assets -maxdepth 1 -type f -name '*.css' -print -quit)"
-          test -n "$JS" && test -n "$CSS"
-          cp "$JS" dist/assets/auth-v2.js
-          echo "Generated stable entry and stylesheet."
+          test -s dist/assets/auth-v2.js
+          test "$(find dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
+          echo "Vite emitted the explicit stable auth-v2.js entry and one stylesheet."
+      - name: Audit generated CSS for Chrome 92 compatibility
+        run: npm run audit:legacy-css
       - name: Sync service worker cache with built Auth V2 assets
         shell: bash
         run: |
@@ -77,20 +81,30 @@ jobs:
           import fs from 'node:fs';
           const swPath = '../sw.js';
           let sw = fs.readFileSync(swPath, 'utf8');
-          const assets = fs.readdirSync('dist/assets')
+          const built = fs.readdirSync('dist/assets')
             .filter(name => fs.statSync('dist/assets/' + name).isFile())
             .map(name => 'auth-v2/dist/assets/' + name);
-          const missing = assets.filter(asset => !sw.includes("'" + asset + "'"));
+          const builtSet = new Set(built);
+          const lines = sw.split('\n');
+          const stale = [];
+          const kept = lines.filter(line => {
+            const match = line.match(/^\s*'(auth-v2\/dist\/assets\/[^']+)',\s*$/);
+            if (!match || builtSet.has(match[1])) return true;
+            stale.push(match[1]);
+            return false;
+          });
+          const missing = built.filter(asset => !kept.some(line => line.includes("'" + asset + "'")));
           if (missing.length) {
-            const marker = "  'index.html',";
-            if (!sw.includes(marker)) throw new Error('Service worker asset insertion marker missing');
-            sw = sw.replace(marker, missing.map(asset => "  '" + asset + "',").join('\n') + '\n' + marker);
-            sw = sw.replace(/seh-shell-v(\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
-            fs.writeFileSync(swPath, sw);
-            console.log('Added ' + missing.length + ' built assets and incremented shell cache version.');
-          } else {
-            console.log('Service worker already lists every built Auth V2 asset.');
+            const marker = kept.findIndex(line => line.trim() === "'index.html',");
+            if (marker < 0) throw new Error('Service worker asset insertion marker missing');
+            kept.splice(marker, 0, ...missing.map(asset => "  '" + asset + "',"));
           }
+          const changed = stale.length > 0 || missing.length > 0;
+          if (changed) {
+            sw = kept.join('\n').replace(/seh-shell-v(\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
+            fs.writeFileSync(swPath, sw);
+          }
+          console.log(JSON.stringify({ added: missing, removedStale: stale, cacheChanged: changed }));
           NODE
       - name: Verify candidate app shell wiring
         shell: bash
@@ -103,38 +117,57 @@ jobs:
       - name: Verify relocatable embedded bundle
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           JS="dist/assets/auth-v2.js"
           test -s "$JS"
           grep -Fq "seh-auth-v2-host" "$JS"
           grep -Fq "AUTH_SUPABASE" "$JS"
           grep -Fq ".css" "$JS"
           test "$(find dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
-          test "$(find dist/assets -maxdepth 1 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' -o -name '*.svg' \) | wc -l)" -ge 2
+          # Portraits are hosted by the app root, not copied into Vite's dist/assets.
+          test -s ../assets/auth/coach-entry.png
+          test -s ../assets/auth/trainee-entry.png
+          grep -Fq 'assets/auth/coach-entry.png' src/theme/tokens.ts
+          grep -Fq 'assets/auth/trainee-entry.png' src/theme/tokens.ts
           if grep -Fq '"/assets/' "$JS" || grep -Fq "'/assets/" "$JS" || grep -Fq 'url(/assets/' "$JS"; then
             echo "Unexpected root-relative asset URL found in bundle."
             exit 1
           fi
           while IFS= read -r asset; do
-            if ! grep -Fq "'auth-v2/dist/assets/$asset'" ../sw.js; then
-              echo "Service worker cache is missing Auth V2 asset: $asset"
-              exit 1
-            fi
-          done < <(find dist/assets -maxdepth 1 -type f -printf '%f\\n')
-          echo "Service worker precache includes every built Auth V2 asset."
-          echo "Relocatable Auth V2 bundle verified."
+            grep -Fq "'auth-v2/dist/assets/$asset'" ../sw.js
+          done < <(find dist/assets -maxdepth 1 -type f -printf '%f\n')
+          echo "Relocatable Auth V2 bundle and root-hosted portrait sources verified."
       - name: Install isolated browser test runtime
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright
           npx playwright install --with-deps chromium
       - name: Test embedded Auth V2 in Chromium without external services
         run: node tests/auth-v2-embedded.browser.mjs
+      - name: Install pinned Chromium 92 runtime
+        run: npm install --no-save --package-lock=false --legacy-peer-deps puppeteer@10.0.0
+      - name: Run real production host smoke test in Chromium 92
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/auth-v2-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          cd ..
+          python3 -m http.server 4174 --bind 127.0.0.1 > /tmp/auth-v2-production-host.log 2>&1 &
+          HOST_PID=$!
+          trap 'kill "$PREVIEW_PID" "$HOST_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:4174/ >/dev/null
+          cd auth-v2
+          node scripts/chrome92-production-smoke.cjs
       - name: Commit embedded bundle to isolated candidate branch
         shell: bash
         run: |
           set -euo pipefail
           case "${GITHUB_REF_NAME}" in
-            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209|fix/auth-v2-images-first-paint-20261209) ;;
+            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209|fix/auth-v2-images-first-paint-20261209|fix/auth-v2-chrome92-production-20261210) ;;
             *) echo "Refusing to write generated bundles outside isolated candidate branches."; exit 1 ;;
           esac
           git -C .. config user.name "github-actions[bot]"
