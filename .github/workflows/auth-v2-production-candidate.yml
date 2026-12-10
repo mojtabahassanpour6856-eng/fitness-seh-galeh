@@ -81,20 +81,29 @@ jobs:
           import fs from 'node:fs';
           const swPath = '../sw.js';
           let sw = fs.readFileSync(swPath, 'utf8');
-          const assets = fs.readdirSync('dist/assets')
+          const built = fs.readdirSync('dist/assets')
             .filter(name => fs.statSync('dist/assets/' + name).isFile())
             .map(name => 'auth-v2/dist/assets/' + name);
-          const missing = assets.filter(asset => !sw.includes("'" + asset + "'"));
+          const builtSet = new Set(built);
+          const existing = [...sw.matchAll(/'((?:auth-v2\/dist\/assets\/)[^']+)'/g)].map(match => match[1]);
+          const stale = [...new Set(existing)].filter(asset => !builtSet.has(asset));
+          let changed = false;
+          for (const asset of stale) {
+            sw = sw.replace(new RegExp("  '" + asset.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "',\\n", 'g'), '');
+            changed = true;
+          }
+          const missing = built.filter(asset => !sw.includes("'" + asset + "'"));
           if (missing.length) {
             const marker = "  'index.html',";
             if (!sw.includes(marker)) throw new Error('Service worker asset insertion marker missing');
-            sw = sw.replace(marker, missing.map(asset => "  '" + asset + "',").join('\n') + '\n' + marker);
-            sw = sw.replace(/seh-shell-v(\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
-            fs.writeFileSync(swPath, sw);
-            console.log('Added ' + missing.length + ' built assets and incremented shell cache version.');
-          } else {
-            console.log('Service worker already lists every built Auth V2 asset.');
+            sw = sw.replace(marker, missing.map(asset => "  '" + asset + "',").join('\\n') + '\\n' + marker);
+            changed = true;
           }
+          if (changed) {
+            sw = sw.replace(/seh-shell-v(\\d+)/, (_, version) => 'seh-shell-v' + (Number(version) + 1));
+            fs.writeFileSync(swPath, sw);
+          }
+          console.log(JSON.stringify({ added: missing, removedStale: stale, cacheChanged: changed }));
           NODE
       - name: Verify candidate app shell wiring
         shell: bash
