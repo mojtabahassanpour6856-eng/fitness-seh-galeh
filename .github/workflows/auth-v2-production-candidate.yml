@@ -9,6 +9,7 @@ on:
       - integration/auth-v2-login-only-20261208
       - integration/auth-v2-clean-release-20261209
       - fix/auth-v2-images-first-paint-20261209
+      - fix/auth-v2-chrome92-production-20261210
     paths:
       - 'auth-v2/src/**'
       - 'auth-v2/tests/**'
@@ -18,6 +19,9 @@ on:
       - 'auth-v2/package.json'
       - 'auth-v2/package-lock.json'
       - 'auth-v2/vite.config.ts'
+      - 'auth-v2/postcss.config.cjs'
+      - 'auth-v2/tailwind.config.cjs'
+      - 'auth-v2/scripts/**'
       - 'supabase/functions/trainee-registration-request/**'
       - 'supabase/functions/trainee-password-recovery-preauth/**'
       - 'supabase/functions/trainee-password-recovery/**'
@@ -28,7 +32,7 @@ permissions:
 jobs:
   verify:
     # Manual runs and write-capable builds are restricted to isolated candidate branches.
-    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209')
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209' || github.ref_name == 'fix/auth-v2-chrome92-production-20261210')
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -60,15 +64,15 @@ jobs:
         run: npm run lint
       - name: Vite production build
         run: npm run build
-      - name: Create stable embedded JavaScript entry
+      - name: Verify deterministic embedded Auth V2 entry
         shell: bash
         run: |
           set -euo pipefail
-          JS="$(find dist/assets -maxdepth 1 -type f -name '*.js' -print -quit)"
-          CSS="$(find dist/assets -maxdepth 1 -type f -name '*.css' -print -quit)"
-          test -n "$JS" && test -n "$CSS"
-          cp "$JS" dist/assets/auth-v2.js
-          echo "Generated stable entry and stylesheet."
+          test -s dist/assets/auth-v2.js
+          test "$(find dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
+          echo "Vite emitted the explicit stable auth-v2.js entry and one stylesheet."
+      - name: Audit generated CSS for Chrome 92 compatibility
+        run: npm run audit:legacy-css
       - name: Sync service worker cache with built Auth V2 assets
         shell: bash
         run: |
@@ -129,6 +133,25 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test embedded Auth V2 in Chromium without external services
         run: node tests/auth-v2-embedded.browser.mjs
+      - name: Install pinned Chromium 92 runtime
+        run: npm install --no-save --package-lock=false --legacy-peer-deps puppeteer@10.0.0
+      - name: Run real production host smoke test in Chromium 92
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/auth-v2-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          cd ..
+          python3 -m http.server 4174 --bind 127.0.0.1 > /tmp/auth-v2-production-host.log 2>&1 &
+          HOST_PID=$!
+          trap 'kill "$PREVIEW_PID" "$HOST_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:4174/ >/dev/null
+          cd auth-v2
+          node scripts/chrome92-production-smoke.cjs
       - name: Commit embedded bundle to isolated candidate branch
         shell: bash
         run: |
