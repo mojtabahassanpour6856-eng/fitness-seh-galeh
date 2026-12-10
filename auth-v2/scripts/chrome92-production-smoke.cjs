@@ -13,25 +13,40 @@ const puppeteer = require('puppeteer');
     const page = await browser.newPage();
     const errors = [];
     const failed = [];
+    const consoleErrors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.on('requestfailed', request => {
-      if (/auth-v2|index-.*\.css|vazirmatn|coach-entry|trainee-entry/i.test(request.url())) {
-        failed.push(request.url() + ' :: ' + (request.failure()?.errorText || 'failed'));
-      }
-    });
+    page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
+    page.on('requestfailed', request => failed.push(request.url() + ' :: ' + (request.failure()?.errorText || 'failed')));
 
     await page.setViewport({ width: 375, height: 812, deviceScaleFactor: 1 });
     await page.goto('http://127.0.0.1:4174/', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForFunction(() => {
+    await page.waitForTimeout(10000);
+
+    const initial = await page.evaluate(() => {
       const host = document.getElementById('seh-auth-v2-host');
+      const screen = document.getElementById('authScreen');
       const shadow = host && host.shadowRoot;
       const css = shadow && shadow.querySelector('link[rel="stylesheet"]');
-      const images = shadow ? Array.from(shadow.querySelectorAll('img[alt]')).filter(img =>
-        /ورزشکار در حال تمرین|مربی حرفه‌ای بدنسازی/.test(img.alt)
-      ) : [];
-      return !!(shadow && shadow.querySelector('h1') && css && css.sheet &&
-        images.length === 2 && images.every(img => img.complete && img.naturalWidth > 0));
-    }, { timeout: 35000 });
+      const images = shadow ? Array.from(shadow.querySelectorAll('img[alt]')).map(img => ({
+        alt: img.alt, src: img.src, complete: img.complete, naturalWidth: img.naturalWidth,
+        rect: (() => { const r = img.getBoundingClientRect(); return [r.width, r.height]; })()
+      })) : [];
+      return {
+        host: !!host, screen: !!screen,
+        screenDisplay: screen ? getComputedStyle(screen).display : null,
+        screenVisibility: screen ? getComputedStyle(screen).visibility : null,
+        ready: screen?.dataset.sehReady || null,
+        shadow: !!shadow, cssHref: css?.href || null, cssLoaded: !!css?.sheet,
+        heading: shadow?.querySelector('h1')?.textContent || null,
+        images, scripts: Array.from(document.scripts).map(s => s.src).filter(Boolean),
+        bodyClass: document.body.className
+      };
+    });
+    if (!initial.host || !initial.shadow || !initial.cssLoaded || initial.images.length < 2 ||
+        initial.images.some(img => !img.complete || img.naturalWidth <= 0)) {
+      throw new Error('Production host did not finish mounting in Chromium 92: ' +
+        JSON.stringify({ initial, errors, consoleErrors, failed }));
+    }
 
     const results = [];
     for (const width of [360, 375, 390, 412]) {
@@ -45,9 +60,7 @@ const puppeteer = require('puppeteer');
         return {
           heading: shadow.querySelector('h1')?.textContent || '',
           images: images.map(img => ({
-            alt: img.alt,
-            complete: img.complete,
-            naturalWidth: img.naturalWidth,
+            alt: img.alt, complete: img.complete, naturalWidth: img.naturalWidth,
             width: Math.round(img.getBoundingClientRect().width),
             height: Math.round(img.getBoundingClientRect().height)
           })),
@@ -76,7 +89,7 @@ const puppeteer = require('puppeteer');
     );
     if (!heading.includes('ورود شاگردان')) throw new Error('Trainee login navigation failed: ' + heading);
     if (errors.length || failed.length) {
-      throw new Error('Browser runtime errors: ' + JSON.stringify({ errors, failed }));
+      throw new Error('Browser runtime errors: ' + JSON.stringify({ errors, failed, consoleErrors }));
     }
     console.log('PRODUCTION_CHROME92_REAL_HOST ' + JSON.stringify(results));
     console.log('PASS: Chromium 92 loaded the real production host, portraits, CSS and trainee navigation.');
