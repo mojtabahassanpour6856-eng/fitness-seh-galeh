@@ -27,13 +27,32 @@ on:
       - 'supabase/functions/trainee-password-recovery-preauth/**'
       - 'supabase/functions/trainee-password-recovery/**'
       - '.github/workflows/auth-v2-production-candidate.yml'
+  pull_request:
+    branches:
+      - fix/legacy-runtime-guards-isolated-20261210
+    paths:
+      - 'auth-v2/src/**'
+      - 'auth-v2/tests/**'
+      - 'index.html'
+      - 'sw.js'
+      - 'auth-v2/index.html'
+      - 'auth-v2/package.json'
+      - 'auth-v2/package-lock.json'
+      - 'auth-v2/vite.config.ts'
+      - 'auth-v2/postcss.config.cjs'
+      - 'auth-v2/tailwind.config.cjs'
+      - 'auth-v2/scripts/**'
+      - 'supabase/functions/trainee-registration-request/**'
+      - 'supabase/functions/trainee-password-recovery-preauth/**'
+      - 'supabase/functions/trainee-password-recovery/**'
+      - '.github/workflows/auth-v2-production-candidate.yml'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     # Manual runs and write-capable builds are restricted to isolated candidate branches.
-    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209' || github.ref_name == 'fix/auth-v2-chrome92-production-20261210' || github.ref_name == 'fix/auth-v2-chrome92-stacked-ci-20261210')
+    if: github.ref_name == 'integration/auth-v2-production-candidate-20261208' || (github.ref_name == 'integration/auth-v2-login-only-20261208' || github.ref_name == 'integration/auth-v2-clean-release-20261209' || github.ref_name == 'fix/auth-v2-images-first-paint-20261209' || github.ref_name == 'fix/auth-v2-chrome92-production-20261210' || github.ref_name == 'fix/auth-v2-chrome92-stacked-ci-20261210' || (github.event_name == 'pull_request' && github.head_ref == 'fix/auth-v2-chrome92-stacked-ci-20261210'))
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -164,6 +183,7 @@ jobs:
           cd auth-v2
           node scripts/chrome92-production-smoke.cjs
       - name: Commit embedded bundle to isolated candidate branch
+        if: github.event_name == 'push'
         shell: bash
         run: |
           set -euo pipefail
