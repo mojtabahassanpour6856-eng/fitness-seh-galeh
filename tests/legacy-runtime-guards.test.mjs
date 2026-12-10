@@ -14,7 +14,7 @@ function scriptById(id) {
 // The optional profile enhancer must never be invoked as an unguarded global.
 const guardedProfileCall = "if(typeof window.addProfileBasicFields==='function')window.addProfileBasicFields();";
 assert.ok(html.includes(guardedProfileCall), 'profile enhancer call is guarded');
-assert.ok(!/^\\s*addProfileBasicFields\\(\\);/m.test(html), 'no bare profile enhancer invocation remains');
+assert.ok(!/^\s*addProfileBasicFields\(\);/m.test(html), 'no bare profile enhancer invocation remains');
 assert.doesNotThrow(() => vm.runInNewContext(guardedProfileCall, { window: {} }),
   'missing optional profile enhancer must not throw');
 
@@ -86,7 +86,7 @@ assert.equal(validReference.insertBeforeCalls, 1,
 // Compile and exercise the actual click-handler body: valid selector, correct activity filtering.
 const activityScript = scriptById('SEH_ACTIVITY_CARD_ISOLATION_FIX_V2');
 const clickBody = activityScript.match(
-  /document\\.addEventListener\\('click',function\\(e\\)\\{([\\s\\S]*?)\\n\\s*\\},true\\);/
+  /document\.addEventListener\('click',function\(e\)\{([\s\S]*?)\n\s*\},true\);/
 );
 assert.ok(clickBody, 'activity click listener exists');
 const onClick = new Function('e', 'role', 'setTimeout', 'isolate', clickBody[1]);
