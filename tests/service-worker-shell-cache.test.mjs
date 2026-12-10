@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const swSource = fs.readFileSync('sw.js', 'utf8');
 const html = fs.readFileSync('index.html', 'utf8');
-const shellAssetsBlock = swSource.match(/const SHELL_ASSETS = \\[([\\s\\S]*?)\\];/);
+const shellAssetsBlock = swSource.match(/const SHELL_ASSETS = \[([\s\S]*?)\];/);
 assert.ok(shellAssetsBlock, 'service worker shell asset list is discoverable');
 const declaredShellAssets = [...shellAssetsBlock[1].matchAll(/'([^']+)'/g)].map(match => match[1]);
 const missingShellAssets = declaredShellAssets.filter(path => !fs.existsSync(path));
