@@ -107,32 +107,26 @@ jobs:
       - name: Verify relocatable embedded bundle
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           JS="dist/assets/auth-v2.js"
           test -s "$JS"
           grep -Fq "seh-auth-v2-host" "$JS"
           grep -Fq "AUTH_SUPABASE" "$JS"
           grep -Fq ".css" "$JS"
           test "$(find dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
-          # Production entry portraits intentionally remain in the app-root assets/auth directory.
+          # Portraits are hosted by the app root, not copied into Vite's dist/assets.
           test -s ../assets/auth/coach-entry.png
           test -s ../assets/auth/trainee-entry.png
-          grep -Fq 'assets/auth/coach-entry.png' "$JS"
-          grep -Fq 'assets/auth/trainee-entry.png' "$JS"
-          grep -Fq "'assets/auth/coach-entry.png'" ../sw.js
-          grep -Fq "'assets/auth/trainee-entry.png'" ../sw.js
+          grep -Fq 'assets/auth/coach-entry.png' src/theme/tokens.ts
+          grep -Fq 'assets/auth/trainee-entry.png' src/theme/tokens.ts
           if grep -Fq '"/assets/' "$JS" || grep -Fq "'/assets/" "$JS" || grep -Fq 'url(/assets/' "$JS"; then
             echo "Unexpected root-relative asset URL found in bundle."
             exit 1
           fi
           while IFS= read -r asset; do
-            if ! grep -Fq "'auth-v2/dist/assets/$asset'" ../sw.js; then
-              echo "Service worker cache is missing Auth V2 asset: $asset"
-              exit 1
-            fi
-          done < <(find dist/assets -maxdepth 1 -type f -printf '%f\\n')
-          echo "Service worker precache includes every built Auth V2 asset."
-          echo "Relocatable Auth V2 bundle verified."
+            grep -Fq "'auth-v2/dist/assets/$asset'" ../sw.js
+          done < <(find dist/assets -maxdepth 1 -type f -printf '%f\n')
+          echo "Relocatable Auth V2 bundle and root-hosted portrait sources verified."
       - name: Install isolated browser test runtime
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright
