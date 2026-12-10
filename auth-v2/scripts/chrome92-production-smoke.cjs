@@ -8,14 +8,14 @@ const puppeteer = require('puppeteer');
   try {
     const version = await browser.version();
     console.log('PRODUCTION_CHROME92_VERSION ' + version);
-    if (!/Chrome\\/92\\./.test(version)) throw new Error('Expected Chromium 92, received ' + version);
+    if (!/Chrome\/92\./.test(version)) throw new Error('Expected Chromium 92, received ' + version);
 
     const page = await browser.newPage();
     const errors = [];
     const failed = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('requestfailed', request => {
-      if (/auth-v2|index-.*\\.css|vazirmatn|coach_entry|trainee_entry/i.test(request.url())) {
+      if (/auth-v2|index-.*\.css|vazirmatn|coach_entry|trainee_entry/i.test(request.url())) {
         failed.push(request.url() + ' :: ' + (request.failure()?.errorText || 'failed'));
       }
     });
