@@ -157,7 +157,7 @@ jobs:
         run: |
           set -euo pipefail
           case "${GITHUB_REF_NAME}" in
-            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209|fix/auth-v2-images-first-paint-20261209) ;;
+            integration/auth-v2-production-candidate-20261208|integration/auth-v2-login-only-20261208|integration/auth-v2-clean-release-20261209|fix/auth-v2-images-first-paint-20261209|fix/auth-v2-chrome92-production-20261210) ;;
             *) echo "Refusing to write generated bundles outside isolated candidate branches."; exit 1 ;;
           esac
           git -C .. config user.name "github-actions[bot]"
