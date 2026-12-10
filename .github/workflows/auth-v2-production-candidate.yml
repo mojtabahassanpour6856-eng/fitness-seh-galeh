@@ -9,7 +9,7 @@ on:
       - integration/auth-v2-login-only-20261208
       - integration/auth-v2-clean-release-20261209
       - fix/auth-v2-images-first-paint-20261209
-fix/auth-v2-chrome92-production-20261210
+      - fix/auth-v2-chrome92-production-20261210
       - fix/auth-v2-chrome92-stacked-ci-20261210
     paths:
       - 'auth-v2/src/**'
