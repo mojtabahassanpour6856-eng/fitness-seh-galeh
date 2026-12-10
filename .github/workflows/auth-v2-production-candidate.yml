@@ -114,7 +114,13 @@ jobs:
           grep -Fq "AUTH_SUPABASE" "$JS"
           grep -Fq ".css" "$JS"
           test "$(find dist/assets -maxdepth 1 -type f -name '*.css' | wc -l)" -eq 1
-          test "$(find dist/assets -maxdepth 1 -type f \( -name '*.jpg' -o -name '*.png' -o -name '*.webp' -o -name '*.svg' \) | wc -l)" -ge 2
+          # Production entry portraits intentionally remain in the app-root assets/auth directory.
+          test -s ../assets/auth/coach-entry.png
+          test -s ../assets/auth/trainee-entry.png
+          grep -Fq 'assets/auth/coach-entry.png' "$JS"
+          grep -Fq 'assets/auth/trainee-entry.png' "$JS"
+          grep -Fq "'assets/auth/coach-entry.png'" ../sw.js
+          grep -Fq "'assets/auth/trainee-entry.png'" ../sw.js
           if grep -Fq '"/assets/' "$JS" || grep -Fq "'/assets/" "$JS" || grep -Fq 'url(/assets/' "$JS"; then
             echo "Unexpected root-relative asset URL found in bundle."
             exit 1
