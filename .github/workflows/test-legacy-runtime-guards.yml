@@ -1,0 +1,24 @@
+name: Legacy runtime and DOM safety regression
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "index.html"
+      - "tests/legacy-runtime-guards.test.mjs"
+      - ".github/workflows/test-legacy-runtime-guards.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-runtime-guards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test legacy runtime and DOM safety guards
+        run: node tests/legacy-runtime-guards.test.mjs
