@@ -41,7 +41,15 @@ assert.match(html, /sort_order:\(index\+1\)\*10\+j/, 'copied plans must use row-
 assert.match(html, /const validDays=Array\.from\(document\.getElementById\('workoutDay'\)/, 'copy must reject source rows without an explicit session');
 assert.match(html, /members=grouped\?\(workoutExercisesCache\|\|\[\]\)\.filter/, 'deleting a grouped movement must resolve the whole group');
 assert.match(html, /const reordered=groups\.slice\(\);\[reordered\[from\],reordered\[to\]\]/, 'moving a grouped movement must move the logical group, not a single member');
-assert.match(serviceWorker, /seh-shell-v30/, 'service worker cache must be versioned with the changed app shell');
+assert.match(serviceWorker, /const SHELL_CACHE_NAME = 'seh-shell-v\\d+'/, 'service worker must declare a versioned shell cache; the dedicated cache-version test verifies it was bumped');
+assert.equal((html.match(/انتخاب چهار حرکت برای جاینت‌ست/g) || []).length, 2, 'both group-picker UIs must label giant sets as four exercises');
+assert.equal((html.match(/انتخاب سه حرکت برای تری‌ست/g) || []).length, 2, 'both group-picker UIs must preserve the three-exercise triset label');
+assert.match(html, /hint\.textContent='دقیقاً چهار حرکت را تیک بزنید\.'/,'legacy group picker must explain the four-exercise giant-set rule');
+assert.match(html, /hint\.textContent='دقیقاً چهار حرکت تیک بزنید؛ هر چهار حرکت با یک شناسه گروه ذخیره می‌شوند\.'/,'current group picker must explain four movements share one giant-set group');
+assert.match(html, /hint\.textContent='دقیقاً سه حرکت را تیک بزنید\.'/,'legacy group picker must preserve three-exercise triset guidance');
+assert.match(html, /hint\.textContent='دقیقاً سه حرکت تیک بزنید؛ هر سه در یک گروه ذخیره می‌شوند\.'/,'current group picker must preserve three-exercise triset guidance');
+assert.equal((html.match(/r\.system==='giant'\\?4/g) || []).length, 2, 'both session editor validation paths must require four giant-set exercises');
+assert.equal((html.match(/sys==='giant'\\?4/g) || []).length, 2, 'both copy validation paths must require four giant-set exercises');
 
 
 assert.match(html, /const day=String\(\$id\('workoutDay'\)\?\.value\|\|''\)/, 'legacy add path must choose the session before assigning order');
