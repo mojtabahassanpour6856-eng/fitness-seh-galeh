@@ -86,3 +86,11 @@ assert.match(html, /String\(row\.group_key\|\|''\)===String\(expected\.group_key
 assert.match(html, /const perDay=new Map\(\),payloads=\[\]/, 'legacy copy must number logical groups independently for each session');
 assert.match(html, /sort_order:\(rowIndex\+1\)\*10\+j/, 'legacy copy must use ten-step anchors for every group member');
 assert.match(html, /sourceRows\.some\(row=>!String\(row\.training_day\|\|''\)\)/, 'legacy copy must refuse unassigned source rows');
+
+assert.match(html, /Session assignment is required for safe hydration; never retry by dropping training_day/, 'the add path must not silently fall back to unassigned workout rows');
+assert.match(html, /delete copy\.is_completed;return copy;/, 'an optional completion field fallback must preserve training_day');
+assert.match(html, /String\(row\.training_system\|\|'normal'\)\+':'\+row\.group_key/, 'session hydration must not merge equal group keys belonging to different training systems');
+assert.match(html, /if\(!payloads\.length\)throw new Error\('برنامه مبدأ حرکت قابل کپی ندارد؛ برنامه خالی ساخته نشد\.'\)/, 'copy must not create an empty plan when the source has no exercises');
+assert.match(html, /await sbWrite\('\/trainee_workout_exercises\?workout_plan_id=eq\.'\+encodeURIComponent\(newPlanId\),'DELETE',\{\}\)/, 'copy must remove partially inserted exercises before deleting an orphan plan');
+assert.match(html, /await sbWrite\('\/trainee_workout_plans\?id=eq\.'\+encodeURIComponent\(newPlanId\),'DELETE',\{\}\)/, 'copy must attempt to remove the newly created plan if exercise insertion fails');
+console.log('PASS: add-path session integrity, group identity, and copy rollback checks.');
