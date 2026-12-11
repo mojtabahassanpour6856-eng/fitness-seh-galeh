@@ -494,6 +494,55 @@ jobs:
             assert.equal(String(rollbackResult.firstRow.sets), '5', 'the first successfully edited row must be restored after the second PATCH fails');
             assert.equal(String(rollbackResult.secondRow.sets), '3', 'the row whose PATCH response failed must retain its original value');
 
+            // A legacy compact sequence (sort_order 1,2,3) accepted during hydration
+            // must also map to the same physical rows during save.
+            const legacyCompact = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 444;');
+              window.__mockSavedRows = [
+                {id:31,workout_plan_id:444,exercise_id:201,sets:3,reps:'10',rest_seconds:60,sort_order:1,training_system:'normal',group_key:null,training_day:'جلسه اول'},
+                {id:32,workout_plan_id:444,exercise_id:202,sets:4,reps:'12',rest_seconds:45,sort_order:2,training_system:'normal',group_key:null,training_day:'جلسه اول'},
+                {id:33,workout_plan_id:444,exercise_id:203,sets:2,reps:'8',rest_seconds:30,sort_order:3,training_system:'normal',group_key:null,training_day:'جلسه اول'}
+              ];
+              window.__mockExercises = [201,202,203].map(id=>({id,name:'Legacy test '+id}));
+              window.__mockWrites = [];
+              window.sbGet = async url => {
+                if(url.startsWith('/exercises'))return window.__mockExercises;
+                if(url.startsWith('/trainee_workout_exercises')){
+                  let result=window.__mockSavedRows.slice();
+                  const day=url.match(/training_day=eq\\.([^&]+)/);
+                  if(day)result=result.filter(x=>x.training_day===decodeURIComponent(day[1]));
+                  return result.sort((a,b)=>a.sort_order-b.sort_order);
+                }
+                return [];
+              };
+              window.sbWrite = async (url,method,payload) => {
+                window.__mockWrites.push({url,method,payload});
+                const id=decodeURIComponent((url.match(/id=eq\\.([^&]+)/)||[])[1]||'');
+                if(method==='PATCH'){
+                  const row=window.__mockSavedRows.find(x=>String(x.id)===id);
+                  if(!row)return [];
+                  Object.assign(row,payload);return [row];
+                }
+                if(method==='DELETE'){
+                  window.__mockSavedRows=window.__mockSavedRows.filter(x=>String(x.id)!==id);return [];
+                }
+                if(method==='POST'){
+                  const added=payload.map((x,i)=>({...x,id:40+i}));
+                  window.__mockSavedRows.push(...added);return added;
+                }
+                throw new Error('Unexpected legacy mock write '+method);
+              };
+              await window.loadWorkoutForClient();
+              return {rows:window.__mockSavedRows.length};
+            });
+            assert.equal(legacyCompact.rows,3,'legacy compact fixture must be loaded without changing its records');
+            const legacyRows = await page.locator('#workoutNineTable tbody tr').all();
+            await legacyRows[1].locator('.w9-sets').evaluate(el=>{el.value='6';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));if(el.nextElementSibling?.classList.contains('seh-touch-choice-select'))el.nextElementSibling.value='6';});
+            await page.evaluate(async()=>{await window.saveWorkoutNineTable();});
+            assert.equal(await page.evaluate(()=>window.__mockSavedRows.find(x=>x.id===32).sets),6,'legacy compact row 2 must be matched to physical row 2 and updated');
+            assert.equal(await page.evaluate(()=>window.__mockWrites.filter(x=>x.method==='PATCH').length),3,'all legacy compact records must be updated in place without duplicate inserts');
+            assert.match(dialogs.at(-1)||'',/ذخیره و از پایگاه داده بازخوانی شد/,'legacy compact save must complete and confirm the read-back');
+
             // If session metadata cannot be read, refuse to write rather than guess which saved session to overwrite.
             for (let i = 0; i < rows.length; i++) {
               await rows[i].locator('.w9-system').selectOption(systems[i]);
