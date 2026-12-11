@@ -495,6 +495,100 @@ jobs:
             assert.equal(String(rollbackResult.firstRow.sets), '5', 'the first successfully edited row must be restored after the second PATCH fails');
             assert.equal(String(rollbackResult.secondRow.sets), '3', 'the row whose PATCH response failed must retain its original value');
 
+            // Failure injection: POST commits, but the network response is lost.
+            // The save path must reconcile by exact row coordinates and compensate the insert.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
+            const lostPostResult = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 777;');
+              window.__mockSavedRows = [];
+              window.__mockWriteCalls = [];
+              window.sbGet = async url => {
+                if (!url.includes('/trainee_workout_exercises')) return [];
+                let found = window.__mockSavedRows.slice();
+                const plan = url.match(/workout_plan_id=eq\\.([^&]+)/);
+                if (plan) found = found.filter(row => String(row.workout_plan_id) === decodeURIComponent(plan[1]));
+                const day = url.match(/training_day=eq\\.([^&]+)/);
+                if (day) found = found.filter(row => String(row.training_day) === decodeURIComponent(day[1]));
+                const id = url.match(/id=eq\\.([^&]+)/);
+                if (id) found = found.filter(row => String(row.id) === decodeURIComponent(id[1]));
+                return found;
+              };
+              window.sbWrite = async (url, method, payload) => {
+                window.__mockWriteCalls.push({url,method,payload});
+                if (method === 'POST') {
+                  const rows = (Array.isArray(payload) ? payload : [payload]).map((row,i) => ({...row,id:880+i}));
+                  window.__mockSavedRows.push(...rows);
+                  throw new Error('simulated lost POST response after server commit');
+                }
+                if (method === 'DELETE') {
+                  const id = decodeURIComponent((url.match(/id=eq\\.([^&]+)/)||[])[1]||'');
+                  window.__mockSavedRows = window.__mockSavedRows.filter(row => String(row.id) !== id);
+                  return [];
+                }
+                throw new Error('Unexpected lost-POST compensation method '+method);
+              };
+              await window.saveWorkoutNineTable();
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method)};
+            });
+            assert.equal(lostPostResult.methods.filter(method => method === 'POST').length, 1, 'lost-response scenario must issue one insert request');
+            assert.equal(lostPostResult.methods.filter(method => method === 'DELETE').length, 1, 'reconciled inserted row must be removed during compensation');
+            assert.equal(lostPostResult.rows.length, 0, 'a POST committed before a lost response must not leave an orphaned duplicate');
+
+            // Failure injection: a DELETE commits and then reports an error. The previously
+            // deleted row and the uncertain second deletion must both be restored.
+            const deleteRollback = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 555;');
+              const original = [
+                {id:551,workout_plan_id:555,exercise_id:'test-exercise-1',sets:2,reps:'8',rest_seconds:30,sort_order:10,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false},
+                {id:552,workout_plan_id:555,exercise_id:'test-exercise-2',sets:3,reps:'9',rest_seconds:31,sort_order:20,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false},
+                {id:553,workout_plan_id:555,exercise_id:'test-exercise-3',sets:4,reps:'10',rest_seconds:32,sort_order:30,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false}
+              ];
+              window.__mockSavedRows = original.map(row=>({...row}));
+              window.__mockWriteCalls = [];
+              window.sbGet = async url => {
+                if (!url.includes('/trainee_workout_exercises')) return [];
+                let found=window.__mockSavedRows.slice();
+                const plan=url.match(/workout_plan_id=eq\\.([^&]+)/);
+                if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
+                const day=url.match(/training_day=eq\\.([^&]+)/);
+                if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
+                const id=url.match(/id=eq\\.([^&]+)/);
+                if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
+                return found;
+              };
+              window.sbWrite = async (url,method,payload) => {
+                window.__mockWriteCalls.push({url,method,payload});
+                const id=decodeURIComponent((url.match(/id=eq\\.([^&]+)/)||[])[1]||'');
+                if(method==='PATCH'){
+                  const row=window.__mockSavedRows.find(row=>String(row.id)===id);
+                  if(row)Object.assign(row,payload);
+                  return row?[row]:[];
+                }
+                if(method==='DELETE'){
+                  window.__mockSavedRows=window.__mockSavedRows.filter(row=>String(row.id)!==id);
+                  const deletes=window.__mockWriteCalls.filter(call=>call.method==='DELETE').length;
+                  if(deletes===2)throw new Error('simulated DELETE response lost after server commit');
+                  return [];
+                }
+                if(method==='POST'){
+                  const row={...payload};
+                  window.__mockSavedRows.push(row);
+                  return [row];
+                }
+                throw new Error('Unexpected delete rollback method '+method);
+              };
+              await window.saveWorkoutNineTable();
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method)};
+            });
+            assert.deepEqual(deleteRollback.rows.map(row=>String(row.id)).sort(), ['551','552','553'], 'all stale rows must be restored after a DELETE commits but reports failure');
+            assert.equal(deleteRollback.methods.filter(method=>method==='DELETE').length, 2, 'two stale-row delete attempts must be exercised');
+            assert.equal(deleteRollback.methods.filter(method=>method==='POST').length, 2, 'both deleted rows must be restored through compensating inserts');
+
             // A legacy compact sequence (sort_order 1,2,3) accepted during hydration
             // must also map to the same physical rows during save.
             const legacyCompact = await page.evaluate(async () => {
