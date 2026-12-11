@@ -48,8 +48,8 @@ assert.match(html, /hint\.textContent='دقیقاً چهار حرکت را تی�
 assert.match(html, /hint\.textContent='دقیقاً چهار حرکت تیک بزنید؛ هر چهار حرکت با یک شناسه گروه ذخیره می‌شوند\.'/,'current group picker must explain four movements share one giant-set group');
 assert.match(html, /hint\.textContent='دقیقاً سه حرکت را تیک بزنید\.'/,'legacy group picker must preserve three-exercise triset guidance');
 assert.match(html, /hint\.textContent='دقیقاً سه حرکت تیک بزنید؛ هر سه در یک گروه ذخیره می‌شوند\.'/,'current group picker must preserve three-exercise triset guidance');
-assert.equal((html.match(/r\.system==='giant'\\?4/g) || []).length, 2, 'both session editor validation paths must require four giant-set exercises');
-assert.equal((html.match(/sys==='giant'\\?4/g) || []).length, 2, 'both copy validation paths must require four giant-set exercises');
+assert.equal((html.match(/r\.system==='giant'\?4/g) || []).length, 2, 'both session editor validation paths must require four giant-set exercises');
+assert.equal((html.match(/sys==='giant'\?4/g) || []).length, 2, 'both copy validation paths must require four giant-set exercises');
 
 
 assert.match(html, /const day=String\(\$id\('workoutDay'\)\?\.value\|\|''\)/, 'legacy add path must choose the session before assigning order');
