@@ -85,4 +85,4 @@ assert.match(html, /group_key:r\.groupKey\|\|null/, 'save verification must incl
 assert.match(html, /String\(row\.group_key\|\|''\)===String\(expected\.group_key\|\|''\)/, 'read-back verification must reject wrong group membership');
 assert.match(html, /const perDay=new Map\(\),payloads=\[\]/, 'legacy copy must number logical groups independently for each session');
 assert.match(html, /sort_order:\(rowIndex\+1\)\*10\+j/, 'legacy copy must use ten-step anchors for every group member');
-assert.match(html, /sourceRows\\.some\\(row=>!String\\(row\\.training_day\\|\\|''\\)\\)/, 'legacy copy must refuse unassigned source rows');
+assert.match(html, /sourceRows\.some\(row=>!String\(row\.training_day\|\|''\)\)/, 'legacy copy must refuse unassigned source rows');
