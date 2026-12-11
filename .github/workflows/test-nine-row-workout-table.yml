@@ -477,7 +477,7 @@ jobs:
               window.sbWrite = async (url, method, payload) => {
                 if (method !== 'PATCH') throw new Error('Unexpected write during rollback test: ' + method);
                 patchCount++;
-                const id = decodeURIComponent((url.match(/id=eq\\.([^&]+)/)||[])[1]||'');
+                const id = decodeURIComponent((url.match(/id=eq\.([^&]+)/)||[])[1]||'');
                 if (patchCount === 2) throw new Error('simulated second PATCH failure');
                 const index = window.__mockSavedRows.findIndex(x => String(x.id) === String(id));
                 if (index >= 0) window.__mockSavedRows[index] = {...window.__mockSavedRows[index], ...payload};
