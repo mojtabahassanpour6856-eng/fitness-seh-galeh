@@ -23,9 +23,26 @@ assert.doesNotMatch(save, /names\[active\]/, 'save must not read a mutable activ
 assert.match(save, /workout_plan_id:planIdValue/, 'new rows must target the snapshotted plan id');
 assert.match(save, /active!==sessionIndex/, 'save must abort if the active session changes');
 assert.match(save, /verified\.length!==expectedCount/, 'save must verify the stored movement count');
+assert.match(save, /const insertedSnapshots=\[\]/, 'newly inserted rows must be tracked for compensating cleanup');
+assert.match(save, /const deletedSnapshots=\[\]/, 'stale rows must be snapshotted before delete attempts');
+assert.match(save, /restore-deleted/, 'a partially completed stale-row deletion must attempt to restore removed rows');
+assert.match(save, /if\(!rollbackFailures\.length\)\{[\s\S]*?remove-inserted/, 'confirmed inserts must be preserved if restoring deleted or patched rows fails');
+assert.match(save, /remove-inserted/, 'a failed save must attempt to remove confirmed inserts');
+assert.match(save, /const finalMismatch=verified\.length!==expectedCount/, 'final read-back must verify content as well as row count');
+assert.match(save, /const reconciled=await sbGet/, 'uncertain or incomplete POST responses must be reconciled by reading committed rows');
+assert.match(save, /const reconciledAfterError=await sbGet/, 'a POST that throws after committing must be reconciled before aborting');
+assert.match(save, /reconcile-incomplete-post-response/, 'an incomplete POST response whose reconciliation read fails must trigger a critical recovery warning');
+assert.match(save, /reconcile-post-after-error/, 'a thrown POST whose reconciliation read fails must trigger a critical recovery warning');
+assert.match(save, /const unmatchedBeforeCleanup=verifiedBeforeCleanup\.slice\(\)/, 'pre-cleanup verification must match expected rows one-to-one');
+assert.match(save, /const unmatchedFinalRows=verified\.slice\(\)/, 'final content verification must consume matches one-to-one and reject duplicates');
+assert.match(save, /بخشی از عملیات جبرانی هم ناموفق بود/, 'rollback failure must be surfaced as a critical warning');
 assert.ok(save.indexOf('const verifiedBeforeCleanup=await sbGet') >= 0, 'desired rows must be read back before cleanup');
 assert.ok(save.indexOf('if(missingExpected)throw new Error') < save.indexOf('for(const old of stale)'), 'stale rows must not be deleted unless every desired row is verified');
 assert.match(save, /const expectedRows=wanted\.flatMap/, 'verification must cover every selected exercise, including grouped movements');
+assert.match(planner, /function persistedGroupRowIndexes\(groups\)/, 'load and save must share one persisted-row index resolver');
+assert.match(planner, /const rowIndexes=persistedGroupRowIndexes\(groups\)\|\|\[\]/, 'hydration must use the shared legacy-aware row resolver');
+assert.match(save, /const existingRowIndexes=persistedGroupRowIndexes\(existingGroups\)/, 'save must use the same legacy-aware row resolver as hydration');
+assert.match(planner, /function legacyCompactRowIndexes\(groups\)/, 'legacy compact mapping must remain narrowly limited to verifiable single-movement sequences');
 
 
 assert.match(save, /if\(ambiguousSessionLayouts\.has\(sessionIndex\)\)throw new Error/, 'ambiguous layouts must be rejected before any plan creation or database write');
@@ -41,7 +58,15 @@ assert.match(html, /sort_order:\(index\+1\)\*10\+j/, 'copied plans must use row-
 assert.match(html, /const validDays=Array\.from\(document\.getElementById\('workoutDay'\)/, 'copy must reject source rows without an explicit session');
 assert.match(html, /members=grouped\?\(workoutExercisesCache\|\|\[\]\)\.filter/, 'deleting a grouped movement must resolve the whole group');
 assert.match(html, /const reordered=groups\.slice\(\);\[reordered\[from\],reordered\[to\]\]/, 'moving a grouped movement must move the logical group, not a single member');
-assert.match(serviceWorker, /seh-shell-v30/, 'service worker cache must be versioned with the changed app shell');
+assert.match(serviceWorker, /const SHELL_CACHE_NAME = 'seh-shell-v\d+'/, 'service worker must declare a versioned shell cache; the dedicated cache-version test verifies it was bumped');
+assert.equal((html.match(/انتخاب چهار حرکت برای جاینت‌ست/g) || []).length, 2, 'both group-picker UIs must label giant sets as four exercises');
+assert.equal((html.match(/انتخاب سه حرکت برای تری‌ست/g) || []).length, 2, 'both group-picker UIs must preserve the three-exercise triset label');
+assert.match(html, /hint\.textContent='دقیقاً چهار حرکت را تیک بزنید\.'/,'legacy group picker must explain the four-exercise giant-set rule');
+assert.match(html, /hint\.textContent='دقیقاً چهار حرکت تیک بزنید؛ هر چهار حرکت با یک شناسه گروه ذخیره می‌شوند\.'/,'current group picker must explain four movements share one giant-set group');
+assert.match(html, /hint\.textContent='دقیقاً سه حرکت را تیک بزنید\.'/,'legacy group picker must preserve three-exercise triset guidance');
+assert.match(html, /hint\.textContent='دقیقاً سه حرکت تیک بزنید؛ هر سه در یک گروه ذخیره می‌شوند\.'/,'current group picker must preserve three-exercise triset guidance');
+assert.equal((html.match(/r\.system==='giant'\?4/g) || []).length, 2, 'both session editor validation paths must require four giant-set exercises');
+assert.equal((html.match(/sys==='giant'\?4/g) || []).length, 2, 'both copy validation paths must require four giant-set exercises');
 
 
 assert.match(html, /const day=String\(\$id\('workoutDay'\)\?\.value\|\|''\)/, 'legacy add path must choose the session before assigning order');

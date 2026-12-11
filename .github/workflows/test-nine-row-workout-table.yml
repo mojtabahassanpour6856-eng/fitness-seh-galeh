@@ -365,7 +365,8 @@ jobs:
           (async () => {
             const browser = await chromium.launch({ headless: true });
             const page = await browser.newPage();
-            page.on('dialog', d => d.accept());
+            const dialogs = [];
+            page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
             await page.goto('file://' + path.resolve('index.html'), { waitUntil: 'domcontentloaded' });
             await page.addStyleTag({ content: '#authScreen { display:none !important; }' });
             await page.locator('#workout').evaluate(el => el.classList.add('active'));
@@ -377,6 +378,9 @@ jobs:
               // Assign the app's top-level lexical state without authenticating or touching Supabase.
               eval('currentClient = { id: "test-trainee" }; currentWorkoutPlanId = 123; workoutExercisesCache = [];');
               window.loadWorkoutForClient = async () => {};
+              window.__alerts = [];
+              const nativeAlert = window.alert.bind(window);
+              window.alert = message => { window.__alerts.push(String(message)); nativeAlert(message); };
             });
             await page.waitForFunction(() => {
               const boxes = Array.from(document.querySelectorAll('#workoutNineTable tbody tr .w9-movement-checklist'));
@@ -470,6 +474,273 @@ jobs:
             assert.equal(editResult.writes.filter(x => x === 'PATCH').length, 15, 'the second save should update existing movement rows');
             assert.equal(String(editResult.firstRow.sets), '5', 'the changed set count must be persisted to the existing row');
 
+            // A mid-edit PATCH failure must compensate every earlier successful PATCH.
+            await rows[0].locator('.w9-sets').evaluate(el => { el.value = '6'; if (el.nextElementSibling?.classList.contains('seh-touch-choice-select')) el.nextElementSibling.value = '6'; });
+            const rollbackResult = await page.evaluate(async () => {
+              let patchCount = 0;
+              window.sbWrite = async (url, method, payload) => {
+                if (method !== 'PATCH') throw new Error('Unexpected write during rollback test: ' + method);
+                patchCount++;
+                const id = decodeURIComponent((url.match(/id=eq\.([^&]+)/)||[])[1]||'');
+                if (patchCount === 2) throw new Error('simulated second PATCH failure');
+                const index = window.__mockSavedRows.findIndex(x => String(x.id) === String(id));
+                if (index >= 0) window.__mockSavedRows[index] = {...window.__mockSavedRows[index], ...payload};
+                return index >= 0 ? [window.__mockSavedRows[index]] : [];
+              };
+              await window.saveWorkoutNineTable();
+              return {
+                patchCount,
+                firstRow: window.__mockSavedRows.find(x => String(x.id) === '1'),
+                secondRow: window.__mockSavedRows.find(x => String(x.id) === '2')
+              };
+            });
+            assert.equal(rollbackResult.patchCount, 4, 'both attempted PATCHes, including the uncertain failed request, and both compensating restores must run');
+            assert.equal(String(rollbackResult.firstRow.sets), '5', 'the first successfully edited row must be restored after the second PATCH fails');
+            assert.equal(String(rollbackResult.secondRow.sets), '3', 'the row whose PATCH response failed must retain its original value');
+
+            // A legacy compact sequence (sort_order 1,2,3) accepted during hydration
+            // must also map to the same physical rows during save.
+            const legacyCompact = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 444;');
+              window.__mockSavedRows = [
+                {id:31,workout_plan_id:444,exercise_id:201,sets:3,reps:'10',rest_seconds:60,sort_order:1,training_system:'normal',group_key:null,training_day:'جلسه اول'},
+                {id:32,workout_plan_id:444,exercise_id:202,sets:4,reps:'12',rest_seconds:45,sort_order:2,training_system:'normal',group_key:null,training_day:'جلسه اول'},
+                {id:33,workout_plan_id:444,exercise_id:203,sets:2,reps:'8',rest_seconds:30,sort_order:3,training_system:'normal',group_key:null,training_day:'جلسه اول'}
+              ];
+              window.__mockExercises = [201,202,203].map(id=>({id,name:'Legacy test '+id}));
+              window.__mockWrites = [];
+              window.sbGet = async url => {
+                if(url.startsWith('/exercises'))return window.__mockExercises;
+                if(url.startsWith('/trainee_workout_exercises')){
+                  let result=window.__mockSavedRows.slice();
+                  const day=url.match(/training_day=eq\.([^&]+)/);
+                  if(day)result=result.filter(x=>x.training_day===decodeURIComponent(day[1]));
+                  return result.sort((a,b)=>a.sort_order-b.sort_order);
+                }
+                return [];
+              };
+              window.sbWrite = async (url,method,payload) => {
+                window.__mockWrites.push({url,method,payload});
+                const id=decodeURIComponent((url.match(/id=eq\.([^&]+)/)||[])[1]||'');
+                if(method==='PATCH'){
+                  const row=window.__mockSavedRows.find(x=>String(x.id)===id);
+                  if(!row)return [];
+                  Object.assign(row,payload);return [row];
+                }
+                if(method==='DELETE'){
+                  window.__mockSavedRows=window.__mockSavedRows.filter(x=>String(x.id)!==id);return [];
+                }
+                if(method==='POST'){
+                  const added=payload.map((x,i)=>({...x,id:40+i}));
+                  window.__mockSavedRows.push(...added);return added;
+                }
+                throw new Error('Unexpected legacy mock write '+method);
+              };
+              await window.loadWorkoutForClient();
+              return {rows:window.__mockSavedRows.length};
+            });
+            assert.equal(legacyCompact.rows,3,'legacy compact fixture must be loaded without changing its records');
+            const legacyRows = await page.locator('#workoutNineTable tbody tr').all();
+            await legacyRows[1].locator('.w9-sets').evaluate(el=>{el.value='6';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));if(el.nextElementSibling?.classList.contains('seh-touch-choice-select'))el.nextElementSibling.value='6';});
+            await page.evaluate(async()=>{await window.saveWorkoutNineTable();});
+            const legacyAfterSave = await page.evaluate(()=>({rows:window.__mockSavedRows.slice(),writes:window.__mockWrites.slice(),alerts:window.__alerts.slice(-4)}));
+            assert.equal(legacyAfterSave.rows.find(x=>x.id===32)?.sets,6,'legacy compact row 2 must be matched to physical row 2 and updated; observed '+JSON.stringify(legacyAfterSave));
+            assert.equal(await page.evaluate(()=>window.__mockWrites.filter(x=>x.method==='PATCH').length),3,'all legacy compact records must be updated in place without duplicate inserts');
+            assert.match(dialogs.at(-1)||'',/ذخیره و از پایگاه داده بازخوانی شد/,'legacy compact save must complete and confirm the read-back');
+
+            // Failure injection: POST commits, but the network response is lost.
+            // The save path must reconcile by exact row coordinates and compensate the insert.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
+            const lostPostResult = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 777;');
+              window.__mockSavedRows = [];
+              window.__mockWriteCalls = [];
+              window.sbGet = async url => {
+                if (!url.includes('/trainee_workout_exercises')) return [];
+                let found = window.__mockSavedRows.slice();
+                const plan = url.match(/workout_plan_id=eq\.([^&]+)/);
+                if (plan) found = found.filter(row => String(row.workout_plan_id) === decodeURIComponent(plan[1]));
+                const day = url.match(/training_day=eq\.([^&]+)/);
+                if (day) found = found.filter(row => String(row.training_day) === decodeURIComponent(day[1]));
+                const id = url.match(/(?:\?|&)id=eq\.([^&]+)/);
+                if (id) found = found.filter(row => String(row.id) === decodeURIComponent(id[1]));
+                return found;
+              };
+              window.sbWrite = async (url, method, payload) => {
+                window.__mockWriteCalls.push({url,method,payload});
+                if (method === 'POST') {
+                  const rows = (Array.isArray(payload) ? payload : [payload]).map((row,i) => ({...row,id:880+i}));
+                  window.__mockSavedRows.push(...rows);
+                  throw new Error('simulated lost POST response after server commit');
+                }
+                if (method === 'DELETE') {
+                  const id = decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                  window.__mockSavedRows = window.__mockSavedRows.filter(row => String(row.id) !== id);
+                  return [];
+                }
+                throw new Error('Unexpected lost-POST compensation method '+method);
+              };
+              await window.saveWorkoutNineTable();
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method),writes:window.__mockWriteCalls,alerts:window.__alerts.slice(-4)};
+            });
+            assert.equal(lostPostResult.methods.filter(method => method === 'POST').length, 1, 'lost-response scenario must issue one insert request; observed '+JSON.stringify(lostPostResult));
+            assert.equal(lostPostResult.methods.filter(method => method === 'DELETE').length, 1, 'reconciled inserted row must be removed during compensation; observed '+JSON.stringify(lostPostResult));
+            assert.equal(lostPostResult.rows.length, 0, 'a POST committed before a lost response must not leave an orphaned duplicate; observed '+JSON.stringify(lostPostResult));
+
+            // Failure injection: a DELETE commits and then reports an error. The previously
+            // deleted row and the uncertain second deletion must both be restored.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
+            const deleteRollback = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 555;');
+              const original = [
+                {id:551,workout_plan_id:555,exercise_id:'test-exercise-1',sets:2,reps:'8',rest_seconds:30,sort_order:10,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false},
+                {id:552,workout_plan_id:555,exercise_id:'test-exercise-2',sets:3,reps:'9',rest_seconds:31,sort_order:20,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false},
+                {id:553,workout_plan_id:555,exercise_id:'test-exercise-3',sets:4,reps:'10',rest_seconds:32,sort_order:30,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false}
+              ];
+              window.__mockSavedRows = original.map(row=>({...row}));
+              window.__mockWriteCalls = [];
+              window.sbGet = async url => {
+                if (!url.includes('/trainee_workout_exercises')) return [];
+                let found=window.__mockSavedRows.slice();
+                const plan=url.match(/workout_plan_id=eq\.([^&]+)/);
+                if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
+                const day=url.match(/training_day=eq\.([^&]+)/);
+                if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
+                const id=url.match(/(?:\?|&)id=eq\.([^&]+)/);
+                if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
+                return found;
+              };
+              window.sbWrite = async (url,method,payload) => {
+                window.__mockWriteCalls.push({url,method,payload});
+                const id=decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                if(method==='PATCH'){
+                  const row=window.__mockSavedRows.find(row=>String(row.id)===id);
+                  if(row)Object.assign(row,payload);
+                  return row?[row]:[];
+                }
+                if(method==='DELETE'){
+                  window.__mockSavedRows=window.__mockSavedRows.filter(row=>String(row.id)!==id);
+                  const deletes=window.__mockWriteCalls.filter(call=>call.method==='DELETE').length;
+                  if(deletes===2)throw new Error('simulated DELETE response lost after server commit');
+                  return [];
+                }
+                if(method==='POST'){
+                  const row={...payload};
+                  window.__mockSavedRows.push(row);
+                  return [row];
+                }
+                throw new Error('Unexpected delete rollback method '+method);
+              };
+              await window.saveWorkoutNineTable();
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method)};
+            });
+            assert.deepEqual(deleteRollback.rows.map(row=>String(row.id)).sort(), ['551','552','553'], 'all stale rows must be restored after a DELETE commits but reports failure');
+            assert.equal(deleteRollback.methods.filter(method=>method==='DELETE').length, 2, 'two stale-row delete attempts must be exercised');
+            assert.equal(deleteRollback.methods.filter(method=>method==='POST').length, 2, 'both deleted rows must be restored through compensating inserts');
+
+            // Failure injection: POST commits but returns an incomplete representation.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
+            const partialPost = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 778;');
+              window.__mockSavedRows = [];
+              window.__mockWriteCalls = [];
+              window.sbGet = async url => {
+                if (!url.includes('/trainee_workout_exercises')) return [];
+                let found=window.__mockSavedRows.slice();
+                const plan=url.match(/workout_plan_id=eq\.([^&]+)/);
+                if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
+                const day=url.match(/training_day=eq\.([^&]+)/);
+                if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
+                const id=url.match(/(?:\?|&)id=eq\.([^&]+)/);
+                if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
+                return found;
+              };
+              window.sbWrite = async (url,method,payload) => {
+                window.__mockWriteCalls.push({url,method,payload});
+                if(method==='POST'){
+                  const added=(Array.isArray(payload)?payload:[payload]).map((row,i)=>({...row,id:990+i}));
+                  window.__mockSavedRows.push(...added);
+                  return []; // Simulate PostgREST returning no representation despite commit.
+                }
+                if(method==='DELETE'){
+                  const id=decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                  window.__mockSavedRows=window.__mockSavedRows.filter(row=>String(row.id)!==id);
+                  return [];
+                }
+                throw new Error('Unexpected partial-POST compensation method '+method);
+              };
+              await window.saveWorkoutNineTable();
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method)};
+            });
+            assert.equal(partialPost.rows.length, 0, 'a committed insert with an incomplete response must be reconciled and compensated');
+            assert.ok(partialPost.methods.includes('DELETE'), 'incomplete POST response must trigger compensating deletion');
+
+            // Failure injection: compensation itself fails. The UI must issue an explicit
+            // critical warning rather than reporting a clean rollback.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
+            const rollbackFailure = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 556;');
+              window.__mockSavedRows = [
+                {id:561,workout_plan_id:556,exercise_id:'test-exercise-1',sets:2,reps:'8',rest_seconds:30,sort_order:10,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false},
+                {id:562,workout_plan_id:556,exercise_id:'test-exercise-2',sets:3,reps:'9',rest_seconds:31,sort_order:20,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false},
+                {id:563,workout_plan_id:556,exercise_id:'test-exercise-3',sets:4,reps:'10',rest_seconds:32,sort_order:30,training_system:'normal',group_key:null,training_day:'جلسه اول',is_completed:false}
+              ];
+              window.__mockWriteCalls = [];
+              window.sbGet = async url => {
+                if (!url.includes('/trainee_workout_exercises')) return [];
+                let found=window.__mockSavedRows.slice();
+                const plan=url.match(/workout_plan_id=eq\.([^&]+)/);
+                if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
+                const day=url.match(/training_day=eq\.([^&]+)/);
+                if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
+                const id=url.match(/(?:\?|&)id=eq\.([^&]+)/);
+                if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
+                return found;
+              };
+              window.sbWrite = async (url,method,payload) => {
+                window.__mockWriteCalls.push({url,method,payload});
+                const id=decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                if(method==='PATCH'){
+                  const row=window.__mockSavedRows.find(row=>String(row.id)===id);
+                  if(row)Object.assign(row,payload);
+                  return row?[row]:[];
+                }
+                if(method==='DELETE'){
+                  window.__mockSavedRows=window.__mockSavedRows.filter(row=>String(row.id)!==id);
+                  const count=window.__mockWriteCalls.filter(call=>call.method==='DELETE').length;
+                  if(count===2)throw new Error('simulated second DELETE failure after commit');
+                  return [];
+                }
+                if(method==='POST')throw new Error('simulated compensation POST failure');
+                throw new Error('Unexpected rollback-failure method '+method);
+              };
+              await window.saveWorkoutNineTable();
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method)};
+            });
+            assert.ok(dialogs.some(message=>message.includes('هشدار مهم')), 'failed compensation must trigger a critical warning dialog');
+            assert.equal(rollbackFailure.methods.filter(method=>method==='POST').length, 2, 'both restore attempts must be made even when compensation is failing');
+            assert.ok(rollbackFailure.rows.length < 3, 'mock must retain the simulated unrecovered state so the warning path is actually exercised');
+
             // If session metadata cannot be read, refuse to write rather than guess which saved session to overwrite.
             for (let i = 0; i < rows.length; i++) {
               await rows[i].locator('.w9-system').selectOption(systems[i]);
@@ -490,7 +761,39 @@ jobs:
               return { writes };
             });
             assert.equal(fallback.writes, 0, 'when session identity cannot be read, the editor must stop before writing to avoid duplicate or misplaced movements');
-            console.log('PASS: actual save handler validated 9-row payload, grouped systems, and safe no-write behavior when session metadata is unavailable; mocked storage only.');
+
+            // Non-contiguous legacy numbering is genuinely ambiguous: keep it visible but read-only.
+            const ambiguousPage = await browser.newPage();
+            ambiguousPage.on('dialog', d => d.accept());
+            await ambiguousPage.goto('file://' + path.resolve('index.html'), { waitUntil: 'domcontentloaded' });
+            await ambiguousPage.addStyleTag({ content: '#authScreen { display:none !important; }' });
+            await ambiguousPage.locator('#workout').evaluate(el => el.classList.add('active'));
+            await ambiguousPage.locator('#workoutNineTable').waitFor();
+            const ambiguous = await ambiguousPage.evaluate(async () => {
+              eval('currentClient = {id:"test-trainee", goal:"strength"};');
+              const saved = [
+                {id:51,workout_plan_id:444,exercise_id:301,sets:3,reps:'10',rest_seconds:60,sort_order:1,training_system:'normal',group_key:null,training_day:'جلسه اول'},
+                {id:52,workout_plan_id:444,exercise_id:302,sets:3,reps:'10',rest_seconds:60,sort_order:3,training_system:'normal',group_key:null,training_day:'جلسه اول'}
+              ];
+              window.sbGet = async url => {
+                if(url.startsWith('/trainee_workout_plans'))return [{id:444,trainee_id:'test-trainee',title:'Ambiguous legacy',goal:'',notes:'',plan_date:'2026-10-20'}];
+                if(url.startsWith('/trainee_workout_exercises'))return saved;
+                if(url.startsWith('/exercises'))return [{id:301,name:'Ambiguous A'},{id:302,name:'Ambiguous B'}];
+                return [];
+              };
+              let writes=0;
+              window.sbWrite = async () => {writes++;return [];};
+              await window.loadWorkoutForClient();
+              const button=document.querySelector('#sehAddSessionMovementsBtn');
+              const warning=document.querySelector('#sehWorkoutSessionCards')?.textContent||'';
+              await window.saveWorkoutNineTable();
+              return {writes,disabled:!!button?.disabled,warning};
+            });
+            assert.equal(ambiguous.disabled,true,'non-contiguous legacy row numbers must keep the session save button disabled');
+            assert.match(ambiguous.warning,/شماره ردیف‌های اصلی با اطمینان قابل تشخیص نیست/,'ambiguous legacy layout must remain visible as a read-only warning');
+            assert.equal(ambiguous.writes,0,'ambiguous legacy rows must never be patched, inserted, or deleted');
+            await ambiguousPage.close();
+
             await browser.close();
           })().catch(err => { console.error(err); process.exit(1); });
           NODE
