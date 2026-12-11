@@ -15318,7 +15318,6 @@ window.sehResetTurnstile=function(){};
        box.hidden=!['superset','triset','giant'].includes(r.system);
      }
      const hint=tr.querySelector('.w9-movement-hint');if(hint)hint.hidden=true;
-     if(box)box.hidden=true;
      setField(tr,'w9-rest',r.rest||'60');setField(tr,'w9-reps',r.reps||'10');setField(tr,'w9-sets',r.sets||'3');
      if(window.__sehRefreshNinePicker)window.__sehRefreshNinePicker(tr);
    });
@@ -15377,7 +15376,11 @@ window.sehResetTurnstile=function(){};
    const flattened=ordered.flat();
    const orders=flattened.map(row=>Number(row.sort_order));
    if(orders.some(order=>!Number.isInteger(order)||order<1))return null;
-   if(!orders.every((order,index)=>order===index+1))return null;
+   // Some legacy plans used one continuous counter across all training days.
+   // Preserve the local row mapping only when this session's values are still
+   // strictly consecutive, regardless of the positive starting offset.
+   const firstOrder=orders[0];
+   if(!orders.every((order,index)=>order===firstOrder+index))return null;
    const seenGroupKeys=new Set();
    let cursor=0;
    for(const group of ordered){
