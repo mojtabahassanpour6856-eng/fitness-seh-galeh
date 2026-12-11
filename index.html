@@ -5160,11 +5160,12 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
     try{
       // Move every affected row to a unique temporary order first, avoiding collisions.
       for(let index=0;index<changes.length;index++){
+        if(!same(currentTraineeId(),traineeId)||!same(currentWorkoutPlanId,planId))throw new Error('شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد؛ عملیات متوقف شد.');
         const change=changes[index];
         await patchOrder(change,maxPlanOrder+1000+index);
         applied.push(change);
       }
-      for(const change of changes)await patchOrder(change,change.next);
+      for(const change of changes){if(!same(currentTraineeId(),traineeId)||!same(currentWorkoutPlanId,planId))throw new Error('شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد؛ عملیات متوقف شد.');await patchOrder(change,change.next);}
       if(same(currentTraineeId(),traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();
     }catch(e){
       for(const change of applied.reverse())try{await patchOrder(change,change.old);}catch(rollback){console.error('Workout group reorder rollback failed:',rollback);}
