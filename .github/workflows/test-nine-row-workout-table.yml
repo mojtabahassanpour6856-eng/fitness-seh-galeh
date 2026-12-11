@@ -378,6 +378,9 @@ jobs:
               // Assign the app's top-level lexical state without authenticating or touching Supabase.
               eval('currentClient = { id: "test-trainee" }; currentWorkoutPlanId = 123; workoutExercisesCache = [];');
               window.loadWorkoutForClient = async () => {};
+              window.__alerts = [];
+              const nativeAlert = window.alert.bind(window);
+              window.alert = message => { window.__alerts.push(String(message)); nativeAlert(message); };
             });
             await page.waitForFunction(() => {
               const boxes = Array.from(document.querySelectorAll('#workoutNineTable tbody tr .w9-movement-checklist'));
@@ -533,7 +536,7 @@ jobs:
                 throw new Error('Unexpected lost-POST compensation method '+method);
               };
               await window.saveWorkoutNineTable();
-              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method),dialogs:dialogs.slice(-4)};
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method),alerts:window.__alerts.slice(-4)};
             });
             assert.equal(lostPostResult.methods.filter(method => method === 'POST').length, 1, 'lost-response scenario must issue one insert request; observed '+JSON.stringify(lostPostResult));
             assert.equal(lostPostResult.methods.filter(method => method === 'DELETE').length, 1, 'reconciled inserted row must be removed during compensation');
