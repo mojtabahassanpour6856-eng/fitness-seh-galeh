@@ -41,7 +41,7 @@ assert.match(html, /sort_order:\(index\+1\)\*10\+j/, 'copied plans must use row-
 assert.match(html, /const validDays=Array\.from\(document\.getElementById\('workoutDay'\)/, 'copy must reject source rows without an explicit session');
 assert.match(html, /members=grouped\?\(workoutExercisesCache\|\|\[\]\)\.filter/, 'deleting a grouped movement must resolve the whole group');
 assert.match(html, /const reordered=groups\.slice\(\);\[reordered\[from\],reordered\[to\]\]/, 'moving a grouped movement must move the logical group, not a single member');
-assert.match(serviceWorker, /const SHELL_CACHE_NAME = 'seh-shell-v\\d+'/, 'service worker must declare a versioned shell cache; the dedicated cache-version test verifies it was bumped');
+assert.match(serviceWorker, /const SHELL_CACHE_NAME = 'seh-shell-v\d+'/, 'service worker must declare a versioned shell cache; the dedicated cache-version test verifies it was bumped');
 assert.equal((html.match(/انتخاب چهار حرکت برای جاینت‌ست/g) || []).length, 2, 'both group-picker UIs must label giant sets as four exercises');
 assert.equal((html.match(/انتخاب سه حرکت برای تری‌ست/g) || []).length, 2, 'both group-picker UIs must preserve the three-exercise triset label');
 assert.match(html, /hint\.textContent='دقیقاً چهار حرکت را تیک بزنید\.'/,'legacy group picker must explain the four-exercise giant-set rule');
