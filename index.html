@@ -3463,11 +3463,11 @@ window.loadDashboard = loadDashboard;
       const payloads=chosen.map((exerciseId,i)=>({...base,exercise_id:exerciseId,sort_order:baseOrder+i}));
       let inserted;
       try{
-        // PostgREST accepts an array of rows, saving all movements in one request.
+        // Session assignment is required for safe hydration; never retry by dropping training_day.
         inserted=await sbWrite('/trainee_workout_exercises','POST',payloads);
       }catch(e){
-        if(!/training_day|is_completed/i.test(e.message))throw e;
-        const fallback=payloads.map(row=>{const copy={...row};delete copy.training_day;delete copy.is_completed;return copy;});
+        if(!/is_completed/i.test(String(e?.message||e)))throw e;
+        const fallback=payloads.map(row=>{const copy={...row};delete copy.is_completed;return copy;});
         inserted=await sbWrite('/trainee_workout_exercises','POST',fallback);
       }
       if(!Array.isArray(inserted)||inserted.length!==chosen.length)throw new Error('همه حرکت‌ها از پاسخ پایگاه داده تأیید نشدند؛ لطفاً فهرست را تازه‌سازی کنید.');
@@ -4041,11 +4041,20 @@ const plans=workoutResult.data||[], nutrition=nutritionResult.data||[];
         const rowIndex=perDay.get(group.day)||0;perDay.set(group.day,rowIndex+1);
         group.rows.forEach((row,j)=>payloads.push({exercise_id:row.exercise_id,sets:row.sets,reps:row.reps,rest_seconds:row.rest_seconds,notes:row.notes||null,sort_order:(rowIndex+1)*10+j,training_day:group.day,is_completed:false,training_system:group.system,group_key:group.system==='normal'?null:row.group_key}));
       }
+      if(!payloads.length)throw new Error('برنامه مبدأ حرکت قابل کپی ندارد؛ برنامه خالی ساخته نشد.');
       const created=await sbWrite('/trainee_workout_plans','POST',{trainee_id:traineeId,title:(sourcePlan.title||'برنامه تمرینی')+' - کپی',goal:sourcePlan.goal||null,notes:sourcePlan.notes||null});
       const newPlanId=created?.[0]?.id;if(!newPlanId)throw new Error('شناسه برنامه کپی‌شده دریافت نشد.');
-      if(payloads.length){
+      try{
         const inserted=await sbWrite('/trainee_workout_exercises','POST',payloads.map(row=>({...row,workout_plan_id:newPlanId})));
         if(!Array.isArray(inserted)||inserted.length!==payloads.length)throw new Error('همه حرکات کپی‌شده تأیید نشدند.');
+      }catch(insertError){
+        try{
+          await sbWrite('/trainee_workout_exercises?workout_plan_id=eq.'+encodeURIComponent(newPlanId),'DELETE',{});
+          await sbWrite('/trainee_workout_plans?id=eq.'+encodeURIComponent(newPlanId),'DELETE',{});
+        }catch(cleanupError){
+          throw new Error('کپی حرکات ناموفق بود و پاک‌سازی برنامه نیمه‌ساخته هم تأیید نشد؛ شناسه برنامه برای بررسی: '+newPlanId+'. علت: '+(insertError?.message||insertError));
+        }
+        throw insertError;
       }
       if(String(currentClient?.id)!==traineeId)return;
       currentWorkoutPlanId=newPlanId;await loadWorkoutForClient();alert('کپی برنامه با حفظ جلسه‌ها و گروه‌ها ساخته شد.');
@@ -15341,7 +15350,7 @@ window.sehResetTurnstile=function(){};
  function rowGroups(rows){
    const map=new Map();
    rows.slice().sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||Number(a.id)-Number(b.id)).forEach(row=>{
-     const key=row.group_key?('group:'+row.group_key):('row:'+row.id);
+     const key=row.group_key?('group:'+String(row.training_system||'normal')+':'+row.group_key):('row:'+row.id);
      if(!map.has(key))map.set(key,[]);
      map.get(key).push(row);
    });
