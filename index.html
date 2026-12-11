@@ -3423,8 +3423,8 @@ window.loadDashboard = loadDashboard;
       const notes=$id('workoutExerciseNotes');if(notes){notes.style.display='';notes.style.visibility='visible';}
       const title=$id('workoutGroupPickerTitle'),hint=$id('workoutGroupPickerHint');
       if(system.value==='superset'){title.textContent='انتخاب دو حرکت برای سوپرست';hint.textContent='دقیقاً دو حرکت را تیک بزنید.';}
-      else if(system.value==='triset'){title.textContent='انتخاب سه حرکت برای تری‌ست';hint.textContent='دقیقاً سه حرکت را تیک بزنید.';}
-      else if(system.value==='giant'){title.textContent='انتخاب سه حرکت برای جاینت‌ست';hint.textContent='دقیقاً سه حرکت را تیک بزنید.';}
+      else if(system.value==='triset'){title.textContent='انتخاب سه حرکت برای تری‌ست';hint.textContent='دقیقاً چهار حرکت را تیک بزنید.';}
+      else if(system.value==='giant'){title.textContent='انتخاب چهار حرکت برای جاینت‌ست';hint.textContent='دقیقاً چهار حرکت را تیک بزنید.';}
       render();
     };
     if(!system.dataset.multiGroupBound){system.addEventListener('change',update);system.dataset.multiGroupBound='1';}
@@ -7236,7 +7236,7 @@ body.workout-output .empty-cell{display:none!important}
       const hint=document.getElementById('workoutGroupPickerHint');
       if(system.value==='superset'){title.textContent='انتخاب دو حرکت برای سوپرست';hint.textContent='دقیقاً دو حرکت تیک بزنید؛ هر دو در یک گروه ذخیره می‌شوند.';}
       else if(system.value==='triset'){title.textContent='انتخاب سه حرکت برای تری‌ست';hint.textContent='دقیقاً سه حرکت تیک بزنید؛ هر سه در یک گروه ذخیره می‌شوند.';}
-      else if(system.value==='giant'){title.textContent='انتخاب سه حرکت برای جاینت‌ست';hint.textContent='دقیقاً سه حرکت تیک بزنید؛ هر سه با یک شناسه گروه ذخیره می‌شوند.';}
+      else if(system.value==='giant'){title.textContent='انتخاب چهار حرکت برای جاینت‌ست';hint.textContent='دقیقاً چهار حرکت تیک بزنید؛ هر چهار حرکت با یک شناسه گروه ذخیره می‌شوند.';}
       renderOptions();
     };
     if(!system.dataset.multiGroupBound){system.addEventListener('change',update);system.dataset.multiGroupBound='1';}
