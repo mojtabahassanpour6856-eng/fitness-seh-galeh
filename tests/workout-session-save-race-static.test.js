@@ -26,4 +26,10 @@ assert.ok(save.indexOf('const verifiedBeforeCleanup=await sbGet') >= 0, 'desired
 assert.ok(save.indexOf('if(missingExpected)throw new Error') < save.indexOf('for(const old of stale)'), 'stale rows must not be deleted unless every desired row is verified');
 assert.match(save, /const expectedRows=wanted\.flatMap/, 'verification must cover every selected exercise, including grouped movements');
 
-console.log('PASS: workout session save is serialized, session-scoped, and count-verified.');
+
+assert.match(save, /if\(ambiguousSessionLayouts\.has\(sessionIndex\)\)throw new Error/, 'ambiguous layouts must be rejected before any plan creation or database write');
+assert.match(save, /if\(legacyUnassignedRows\)throw new Error/, 'unassigned legacy rows must block every session save until explicitly resolved');
+assert.match(planner, /b\.disabled=!!saveInFlight\|\|blocked/, 'the save button must be truly disabled for ambiguous or unassigned layouts');
+assert.match(planner, /const blocked=ambiguousSessionLayouts\.has\(active\)\|\|legacyUnassignedRows/, 'the UI block must reflect both ambiguity states');
+
+console.log('PASS: workout session save is serialized, session-scoped, count-verified, and rejects ambiguous legacy layouts.');
