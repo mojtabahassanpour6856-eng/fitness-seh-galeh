@@ -536,11 +536,11 @@ jobs:
                 throw new Error('Unexpected lost-POST compensation method '+method);
               };
               await window.saveWorkoutNineTable();
-              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method),alerts:window.__alerts.slice(-4)};
+              return {rows:window.__mockSavedRows.slice(),methods:window.__mockWriteCalls.map(x=>x.method),writes:window.__mockWriteCalls,alerts:window.__alerts.slice(-4)};
             });
             assert.equal(lostPostResult.methods.filter(method => method === 'POST').length, 1, 'lost-response scenario must issue one insert request; observed '+JSON.stringify(lostPostResult));
             assert.equal(lostPostResult.methods.filter(method => method === 'DELETE').length, 1, 'reconciled inserted row must be removed during compensation');
-            assert.equal(lostPostResult.rows.length, 0, 'a POST committed before a lost response must not leave an orphaned duplicate');
+            assert.equal(lostPostResult.rows.length, 0, 'a POST committed before a lost response must not leave an orphaned duplicate; observed '+JSON.stringify(lostPostResult));
 
             // Failure injection: a DELETE commits and then reports an error. The previously
             // deleted row and the uncertain second deletion must both be restored.
