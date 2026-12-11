@@ -3449,8 +3449,9 @@ window.loadDashboard = loadDashboard;
     if(system==='giant'&&chosen.length!==4)return alert('برای جاینت‌ست دقیقاً چهار حرکت انتخاب کنید.');
     const day=String($id('workoutDay')?.value||'');
     if(!day)return alert('ابتدا جلسه تمرینی را مشخص کنید.');
-    if(workoutExercisesCache.some(x=>!String(x.training_day||'')))return alert('این برنامه ردیف‌های قدیمی بدون برچسب جلسه دارد؛ ابتدا باید چیدمان آن‌ها تعیین تکلیف شود. حرکت جدید اضافه نشد.');
+    const hasUnassigned=workoutExercisesCache.some(x=>!String(x.training_day||''));
     const dayRows=workoutExercisesCache.filter(x=>String(x.training_day||'')===day);
+    if(hasUnassigned&&!dayRows.length)return alert('این جلسه حرکت مشخص‌شده‌ای ندارد و برنامه هم حرکات قدیمی بدون برچسب دارد؛ برای جلوگیری از انتساب اشتباه، حرکت جدید اضافه نشد.');
     if(dayRows.some(x=>!Number.isInteger(Number(x.sort_order))||Number(x.sort_order)<10))return alert('شماره‌گذاری حرکات این جلسه قدیمی یا نامشخص است؛ حرکت جدید اضافه نشد.');
     const dayAnchors=dayRows.map(x=>Math.floor(Number(x.sort_order)/10)*10);
     const baseOrder=dayAnchors.length?Math.max(...dayAnchors)+10:10;
@@ -5041,8 +5042,9 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
     const rows=Array.isArray(workoutExercisesCache)?workoutExercisesCache:[];
     const day=String(byId('workoutDay')?.value||'');
     if(!day){alert('ابتدا جلسه تمرینی را مشخص کنید.');return;}
-    if(rows.some(x=>!String(x.training_day||''))){alert('این برنامه ردیف‌های قدیمی بدون برچسب جلسه دارد؛ ابتدا باید چیدمان آن‌ها تعیین تکلیف شود. حرکت جدید اضافه نشد.');return;}
+    const hasUnassigned=rows.some(x=>!String(x.training_day||''));
     const dayRows=rows.filter(x=>String(x.training_day||'')===day);
+    if(hasUnassigned&&!dayRows.length){alert('این جلسه حرکت مشخص‌شده‌ای ندارد و برنامه هم حرکات قدیمی بدون برچسب دارد؛ برای جلوگیری از انتساب اشتباه، حرکت جدید اضافه نشد.');return;}
     if(dayRows.some(x=>!Number.isInteger(Number(x.sort_order))||Number(x.sort_order)<10)){alert('شماره‌گذاری حرکات این جلسه قدیمی یا نامشخص است؛ برای جلوگیری از به‌هم‌ریختن ترتیب، حرکت جدید اضافه نشد.');return;}
     const rowAnchors=dayRows.map(x=>Math.floor(Number(x.sort_order)/10)*10);
     const baseOrder=rowAnchors.length?Math.max(...rowAnchors)+10:10;
@@ -15197,7 +15199,7 @@ window.sehResetTurnstile=function(){};
  }
  function renderTabs(){
    const box=$('sehWorkoutSessionCards');if(!box)return;
-   const warning=legacyUnassignedRows?'<div role="status" style="grid-column:1/-1;background:#fff3cd;color:#624b12;border:1px solid #e1c56b;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">'+(legacyPreviewOnly?'این برنامه قدیمی '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد. حرکات در جلسه اول فقط برای مشاهده نشان داده شده‌اند؛ ذخیره و ویرایش تا مشخص‌شدن جلسهٔ واقعی متوقف است تا هیچ حرکت اشتباهی جابه‌جا یا حذف نشود. جدول در صورت نیاز به‌طور خودکار گسترش می‌یابد.':'این برنامه '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد؛ تا تعیین تکلیف همه آن‌ها، ذخیره هیچ جلسه‌ای مجاز نیست تا حرکتی نادیده گرفته یا اشتباه منتسب نشود.')+'</div>':'';const layoutWarning=ambiguousSessionLayouts.has(active)?'<div role="status" style="grid-column:1/-1;background:#fff0e8;color:#8a3515;border:1px solid #e4a17e;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">چیدمان ذخیره‌شده این جلسه از قالب قدیمی است و شماره ردیف‌های اصلی با اطمینان قابل تشخیص نیست. حرکات فقط برای مشاهده بارگذاری شده‌اند و ذخیره این جلسه تا تعیین چیدمان دقیق غیرفعال است.</div>':'';box.innerHTML=warning+layoutWarning+names.map((name,i)=>'<button type="button" class="seh-session-card'+(i===active?' active':'')+'" data-session-index="'+i+'" aria-pressed="'+(i===active?'true':'false')+'">'+name+'<span class="seh-session-count">'+(drafts[i]&&drafts[i].some(r=>r&&(r.exercise||r.checked.length))?'دارای اطلاعات':'')+'</span></button>').join('');
+   const warning=legacyUnassignedRows?'<div role="status" style="grid-column:1/-1;background:#fff3cd;color:#624b12;border:1px solid #e1c56b;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">'+(legacyPreviewOnly?'این برنامه قدیمی '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد. حرکات در جلسه اول فقط برای مشاهده نشان داده شده‌اند؛ ذخیره و ویرایش تا مشخص‌شدن جلسهٔ واقعی متوقف است تا هیچ حرکت اشتباهی جابه‌جا یا حذف نشود. جدول در صورت نیاز به‌طور خودکار گسترش می‌یابد.':'این برنامه '+legacyUnassignedCount+' حرکت بدون برچسب جلسه دارد؛ این حرکات دست‌نخورده می‌مانند و فقط جلسه‌هایی که حرکات مشخص دارند قابل ویرایش هستند. جلسه‌های فاقد حرکت مشخص تا تعیین تکلیف این موارد ذخیره نمی‌شوند.')+'</div>':'';const layoutWarning=ambiguousSessionLayouts.has(active)?'<div role="status" style="grid-column:1/-1;background:#fff0e8;color:#8a3515;border:1px solid #e4a17e;border-radius:9px;padding:9px 11px;font-size:12px;line-height:1.8">چیدمان ذخیره‌شده این جلسه از قالب قدیمی است و شماره ردیف‌های اصلی با اطمینان قابل تشخیص نیست. حرکات فقط برای مشاهده بارگذاری شده‌اند و ذخیره این جلسه تا تعیین چیدمان دقیق غیرفعال است.</div>':'';box.innerHTML=warning+layoutWarning+names.map((name,i)=>'<button type="button" class="seh-session-card'+(i===active?' active':'')+'" data-session-index="'+i+'" aria-pressed="'+(i===active?'true':'false')+'">'+name+'<span class="seh-session-count">'+(drafts[i]&&drafts[i].some(r=>r&&(r.exercise||r.checked.length))?'دارای اطلاعات':'')+'</span></button>').join('');
    box.querySelectorAll('[data-session-index]').forEach(btn=>btn.addEventListener('click',()=>{
      if(saveInFlight)return;
      const next=Number(btn.dataset.sessionIndex);if(!Number.isInteger(next)||next<0||next>5||next===active)return;
@@ -15302,7 +15304,7 @@ window.sehResetTurnstile=function(){};
    });
    ensureDay();
  }
- function updateButton(){const b=$('sehAddSessionMovementsBtn');if(!b)return;const blocked=ambiguousSessionLayouts.has(active)||legacyUnassignedRows;const reason=ambiguousSessionLayouts.has(active)?'چیدمان این جلسه مبهم است؛ ابتدا باید تعیین تکلیف شود.':(legacyUnassignedRows?'حرکات قدیمی بدون برچسب جلسه وجود دارند؛ ابتدا باید تعیین تکلیف شوند.':'');b.textContent='＋ ذخیره تغییرات '+names[active]+' در برنامه تمرینی';b.disabled=!!saveInFlight||blocked;b.title=reason;b.setAttribute('aria-disabled',String(!!saveInFlight||blocked));}
+ function updateButton(){const b=$('sehAddSessionMovementsBtn');if(!b)return;const blocked=ambiguousSessionLayouts.has(active)||legacyPreviewOnly;const reason=ambiguousSessionLayouts.has(active)?'چیدمان این جلسه مبهم است؛ ابتدا باید تعیین تکلیف شود.':(legacyPreviewOnly?'حرکات قدیمی بدون برچسب جلسه فقط برای مشاهده‌اند؛ ابتدا باید تعیین تکلیف شوند.':'');b.textContent='＋ ذخیره تغییرات '+names[active]+' در برنامه تمرینی';b.disabled=!!saveInFlight||blocked;b.title=reason;b.setAttribute('aria-disabled',String(!!saveInFlight||blocked));}
  function rowGroups(rows){
    const map=new Map();
    rows.slice().sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||Number(a.id)-Number(b.id)).forEach(row=>{
@@ -15385,7 +15387,7 @@ window.sehResetTurnstile=function(){};
    const sessionName=names[sessionIndex];
    // Hard stop before plan creation, reads, or writes. Ambiguous and unassigned legacy rows are read-only.
    if(ambiguousSessionLayouts.has(sessionIndex))throw new Error('چیدمان ذخیره‌شده این جلسه مبهم است؛ هیچ تغییری انجام نشد. ابتدا باید ردیف‌های اصلی مشخص شوند.');
-   if(legacyUnassignedRows)throw new Error('این برنامه حرکت‌های قدیمی بدون برچسب جلسه دارد؛ تا تعیین تکلیف همه ردیف‌ها، ذخیره هیچ جلسه‌ای مجاز نیست. هیچ تغییری انجام نشد.');
+   if(legacyPreviewOnly)throw new Error('این برنامه فقط حرکت‌های قدیمی بدون برچسب جلسه دارد؛ تا تعیین تکلیف جلسه آن‌ها، ذخیره متوقف است. هیچ تغییری انجام نشد.');
    capture();ensureDay();
    const traineeId=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    if(!traineeId)return alert('اول شاگرد را انتخاب کنید.');
