@@ -15424,6 +15424,8 @@ window.sehResetTurnstile=function(){};
      if(!Number.isFinite(Number(r.restRaw))||Number(r.restRaw)<0)return alert('استراحت ردیف '+(r.index+1)+' معتبر نیست.');
    }
    const patchedSnapshots=[];
+   const insertedSnapshots=[];
+   const deletedSnapshots=[];
    try{
      // Read the exact plan first. Never infer a session from unlabelled legacy rows.
      let allRows;
@@ -15483,8 +15485,11 @@ window.sehResetTurnstile=function(){};
          if(!/training_day|is_completed/i.test(e.message||''))throw e;
          throw new Error('پایگاه داده ستون‌های لازم برای تشخیص جلسه را ندارد؛ حرکات قبلی حذف نشدند. جزئیات: '+(e.message||String(e)));
        }
-       if(!Array.isArray(inserted)||inserted.length!==inserts.length)throw new Error('ثبت حرکات جدید تأیید نشد؛ حذف حرکات قبلی انجام نشد.');
-       if(inserted.some(r=>!same(r.workout_plan_id,planId)||String(r.training_day||'')!==sessionName))throw new Error('پاسخ ثبت حرکات با جلسه انتخابی مطابقت ندارد؛ حذف حرکات قبلی انجام نشد.');
+       if(Array.isArray(inserted)){
+         inserted.forEach(row=>{if(row&&row.id!=null)insertedSnapshots.push({id:String(row.id),snapshot:row});});
+       }
+       if(!Array.isArray(inserted)||inserted.length!==inserts.length)throw new Error('ثبت حرکات جدید کامل تأیید نشد؛ پاک‌سازی حرکات قدیمی متوقف شد و عملیات جبرانی برای رکوردهای درج‌شده آغاز می‌شود.');
+       if(inserted.some(r=>!r||r.id==null||!same(r.workout_plan_id,planId)||String(r.training_day||'')!==sessionName))throw new Error('پاسخ ثبت حرکات ناقص یا متعلق به جلسه دیگری است؛ پاک‌سازی متوقف شد.');
      }
      /* Verify every intended movement before deleting obsolete rows. If an insert/update
         was only partly accepted, leave the previous rows intact for recovery. */
@@ -15506,11 +15511,19 @@ window.sehResetTurnstile=function(){};
      // Only remove obsolete rows after the desired rows have been read back and matched.
      for(const old of stale){
        if(!same(currentClient?.id,traineeId)||!same(currentWorkoutPlanId,planId)||active!==sessionIndex)throw new Error('شاگرد، برنامه یا جلسه هنگام ذخیره تغییر کرد؛ حذف حرکات قدیمی متوقف شد.');
+       // Snapshot before issuing DELETE: a network error can occur after the server committed it.
+       if(!deletedSnapshots.some(item=>String(item.id)===String(old.id)))deletedSnapshots.push({id:String(old.id),snapshot:old});
        await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(old.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'DELETE');
      }
      const verified=await sbGet('/trainee_workout_exercises?workout_plan_id=eq.'+encodeURIComponent(planId)+'&training_day=eq.'+encodeURIComponent(sessionName)+'&select=id,exercise_id,training_day,sets,reps,rest_seconds,training_system,group_key,sort_order&order=sort_order.asc');
      const expectedCount=wanted.reduce((n,r)=>n+r.exerciseIds.length,0);
-     if(verified.length!==expectedCount)throw new Error('تعداد نهایی حرکات پس از پاک‌سازی با جدول برابر نیست؛ لطفاً فهرست را بررسی کنید.');
+     const finalMismatch=verified.length!==expectedCount||expectedRows.some(expected=>!verified.some(row=>
+       String(row.exercise_id)===expected.exercise_id&&String(row.training_day||'')===expected.training_day&&
+       Number(row.sort_order)===expected.sort_order&&Number(row.sets)===expected.sets&&
+       String(row.reps??'')===expected.reps&&Number(row.rest_seconds)===expected.rest_seconds&&
+       String(row.training_system||'normal')===expected.training_system
+     ));
+     if(finalMismatch)throw new Error('محتوا و تعداد نهایی حرکات پس از پاک‌سازی با جدول تطبیق ندارد؛ عملیات جبرانی آغاز شد.');
      if(!same(currentClient?.id,traineeId)||!same(currentWorkoutPlanId,planId))throw new Error('شاگرد یا برنامه پس از ذخیره تغییر کرد؛ لطفاً دوباره بارگذاری کنید.');
      await window.loadWorkoutForClient();
      if(!same(currentClient?.id,traineeId)||!same(currentWorkoutPlanId,planId))return;
@@ -15518,11 +15531,31 @@ window.sehResetTurnstile=function(){};
      alert('تغییرات '+sessionName+' ذخیره و از پایگاه داده بازخوانی شد.');
    }catch(e){
      const rollbackFailures=[];
+     // Restore stale rows that were deleted (or whose DELETE response was lost).
+     for(const item of deletedSnapshots.slice().reverse()){
+       try{
+         const present=await sbGet('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId)+'&select=id&limit=1');
+         if(!present.length){
+           const restored=await sbWrite('/trainee_workout_exercises','POST',item.snapshot);
+           if(!Array.isArray(restored)||!restored.some(row=>String(row.id)===String(item.id)))throw new Error('بازگردانی رکورد حذف‌شده تأیید نشد.');
+         }
+       }catch(rollbackError){rollbackFailures.push({id:item.id,operation:'restore-deleted',error:rollbackError?.message||String(rollbackError)});}
+     }
+     // Remove inserts confirmed by PostgREST before the failure.
+     for(const item of insertedSnapshots.slice().reverse()){
+       try{
+         const present=await sbGet('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId)+'&select=id&limit=1');
+         if(present.length)await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'DELETE');
+       }catch(rollbackError){rollbackFailures.push({id:item.id,operation:'remove-inserted',error:rollbackError?.message||String(rollbackError)});}
+     }
      for(const item of patchedSnapshots.slice().reverse()){
        try{await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'PATCH',item.snapshot);}
        catch(rollbackError){rollbackFailures.push({id:item.id,error:rollbackError?.message||String(rollbackError)});}
      }
-     if(rollbackFailures.length)console.error('بازیابی تغییرات نیمه‌کاره بعضی حرکات ناموفق بود',rollbackFailures);
+     if(rollbackFailures.length){
+       console.error('بازیابی تغییرات نیمه‌کاره بعضی حرکات ناموفق بود',rollbackFailures);
+       alert('هشدار مهم: بخشی از عملیات جبرانی هم ناموفق بود. پیش از هر ذخیره مجدد، این جلسه باید از پایگاه داده بازبینی شود.');
+     }
      console.error('ذخیره/ویرایش جلسه ناموفق بود',e);
      try{if(same(currentClient?.id,traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();}catch(_){}
      alert('ذخیره کامل تأیید نشد. اطلاعات حذف‌شده‌ای عمداً پاک‌سازی نشدند.\\n'+(e?.message||String(e)));
