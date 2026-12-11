@@ -566,16 +566,25 @@ jobs:
             assert.equal(fallback.writes, 0, 'when session identity cannot be read, the editor must stop before writing to avoid duplicate or misplaced movements');
 
             // Non-contiguous legacy numbering is genuinely ambiguous: keep it visible but read-only.
-            const ambiguous = await page.evaluate(async () => {
-              eval('currentWorkoutPlanId = 444;');
-              window.__mockSavedRows = [
+            const ambiguousPage = await browser.newPage();
+            ambiguousPage.on('dialog', d => d.accept());
+            await ambiguousPage.goto('file://' + path.resolve('index.html'), { waitUntil: 'domcontentloaded' });
+            await ambiguousPage.addStyleTag({ content: '#authScreen { display:none !important; }' });
+            await ambiguousPage.locator('#workout').evaluate(el => el.classList.add('active'));
+            await ambiguousPage.locator('#workoutNineTable').waitFor();
+            const ambiguous = await ambiguousPage.evaluate(async () => {
+              eval('currentClient = {id:"test-trainee", goal:"strength"};');
+              const saved = [
                 {id:51,workout_plan_id:444,exercise_id:301,sets:3,reps:'10',rest_seconds:60,sort_order:1,training_system:'normal',group_key:null,training_day:'جلسه اول'},
                 {id:52,workout_plan_id:444,exercise_id:302,sets:3,reps:'10',rest_seconds:60,sort_order:3,training_system:'normal',group_key:null,training_day:'جلسه اول'}
               ];
-              window.__mockExercises = [301,302].map(id=>({id,name:'Ambiguous test '+id}));
+              window.sbGet = async url => {
+                if(url.startsWith('/trainee_workout_plans'))return [{id:444,trainee_id:'test-trainee',title:'Ambiguous legacy',goal:'',notes:'',plan_date:'2026-10-20'}];
+                if(url.startsWith('/trainee_workout_exercises'))return saved;
+                if(url.startsWith('/exercises'))return [{id:301,name:'Ambiguous A'},{id:302,name:'Ambiguous B'}];
+                return [];
+              };
               let writes=0;
-              window.sbGet = async url => url.startsWith('/exercises')?window.__mockExercises:
-                url.startsWith('/trainee_workout_exercises')?window.__mockSavedRows:[];
               window.sbWrite = async () => {writes++;return [];};
               await window.loadWorkoutForClient();
               const button=document.querySelector('#sehAddSessionMovementsBtn');
@@ -586,8 +595,8 @@ jobs:
             assert.equal(ambiguous.disabled,true,'non-contiguous legacy row numbers must keep the session save button disabled');
             assert.match(ambiguous.warning,/شماره ردیف‌های اصلی با اطمینان قابل تشخیص نیست/,'ambiguous legacy layout must remain visible as a read-only warning');
             assert.equal(ambiguous.writes,0,'ambiguous legacy rows must never be patched, inserted, or deleted');
+            await ambiguousPage.close();
 
-            console.log('PASS: actual save handler validates grouped sessions, shared legacy row mapping, ambiguous legacy read-only protection, and missing-metadata no-write behavior; mocked storage only.');
             await browser.close();
           })().catch(err => { console.error(err); process.exit(1); });
           NODE
