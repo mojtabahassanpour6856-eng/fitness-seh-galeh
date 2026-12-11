@@ -26,6 +26,7 @@ assert.match(save, /verified\.length!==expectedCount/, 'save must verify the sto
 assert.match(save, /const insertedSnapshots=\[\]/, 'newly inserted rows must be tracked for compensating cleanup');
 assert.match(save, /const deletedSnapshots=\[\]/, 'stale rows must be snapshotted before delete attempts');
 assert.match(save, /restore-deleted/, 'a partially completed stale-row deletion must attempt to restore removed rows');
+assert.match(save, /if\(!rollbackFailures\.length\)\{[\s\S]*?remove-inserted/, 'confirmed inserts must be preserved if restoring deleted or patched rows fails');
 assert.match(save, /remove-inserted/, 'a failed save must attempt to remove confirmed inserts');
 assert.match(save, /const finalMismatch=verified\.length!==expectedCount/, 'final read-back must verify content as well as row count');
 assert.match(save, /const reconciled=await sbGet/, 'uncertain or incomplete POST responses must be reconciled by reading committed rows');
