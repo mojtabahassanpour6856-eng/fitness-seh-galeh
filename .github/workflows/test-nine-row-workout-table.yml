@@ -736,7 +736,8 @@ jobs:
             const legacyRows = await page.locator('#workoutNineTable tbody tr').all();
             await legacyRows[1].locator('.w9-sets').evaluate(el=>{el.value='6';el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));if(el.nextElementSibling?.classList.contains('seh-touch-choice-select'))el.nextElementSibling.value='6';});
             await page.evaluate(async()=>{await window.saveWorkoutNineTable();});
-            assert.equal(await page.evaluate(()=>window.__mockSavedRows.find(x=>x.id===32).sets),6,'legacy compact row 2 must be matched to physical row 2 and updated');
+            const legacyAfterSave = await page.evaluate(()=>({rows:window.__mockSavedRows.slice(),writes:window.__mockWrites.slice(),alerts:window.__alerts.slice(-4)}));
+            assert.equal(legacyAfterSave.rows.find(x=>x.id===32)?.sets,6,'legacy compact row 2 must be matched to physical row 2 and updated; observed '+JSON.stringify(legacyAfterSave));
             assert.equal(await page.evaluate(()=>window.__mockWrites.filter(x=>x.method==='PATCH').length),3,'all legacy compact records must be updated in place without duplicate inserts');
             assert.match(dialogs.at(-1)||'',/ذخیره و از پایگاه داده بازخوانی شد/,'legacy compact save must complete and confirm the read-back');
 
