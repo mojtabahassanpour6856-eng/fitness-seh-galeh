@@ -15321,6 +15321,19 @@ window.sehResetTurnstile=function(){};
    if(!orders.every((order,index)=>index===0||order===orders[0]+index))return null;
    return groups.map((group,index)=>index);
  }
+ function persistedGroupRowIndexes(groups){
+   const standard=groups.map(group=>{
+     const order=Number(group[0]?.sort_order);
+     return Number.isInteger(order)&&order>=10&&order%10===0?(order/10)-1:-1;
+   });
+   const standardIsExact=standard.every((rowIndex,index)=>
+     rowIndex>=0&&rowIndex<100&&standard.indexOf(rowIndex)===index&&
+     groups[index].every(item=>Math.floor(Number(item.sort_order)/10)===rowIndex+1)
+   );
+   if(standardIsExact)return standard;
+   const legacy=legacyCompactRowIndexes(groups);
+   return legacy&&legacy.length===groups.length?legacy:null;
+ }
  async function hydrateDrafts(){
    const traineeId=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    const planId=typeof currentWorkoutPlanId!=='undefined'&&currentWorkoutPlanId!=null?String(currentWorkoutPlanId):'';
@@ -15347,15 +15360,10 @@ window.sehResetTurnstile=function(){};
          const exerciseIds=group.map(x=>String(x.exercise_id));
          return {exercise:grouped?'':exerciseIds[0]||'',checked:grouped?exerciseIds:[],system:first.training_system||'normal',rest:String(first.rest_seconds??60),reps:String(first.reps??10),sets:String(first.sets??3)};
        };
-       const rowIndexes=groups.map(group=>{
-         const order=Number(group[0]?.sort_order);
-         return Number.isInteger(order)&&order>=10&&order%10===0?(order/10)-1:-1;
-       });
-       // Legacy compact rows have no explicit 10-step row indexes; map only
-       // the strictly verifiable contiguous single-exercise format.
-       const legacyIndexes=legacyCompactRowIndexes(groups);
-       if(legacyIndexes)rowIndexes.splice(0,rowIndexes.length,...legacyIndexes);
-       let layoutIsExact=rowIndexes.every((rowIndex,index)=>rowIndex>=0&&rowIndex<100&&rowIndexes.indexOf(rowIndex)===index);
+       // Resolve row positions with the same rules used by the save path.
+       // Legacy compact numbering is accepted only for contiguous single-movement rows.
+       const rowIndexes=persistedGroupRowIndexes(groups)||[];
+       const layoutIsExact=rowIndexes.length===groups.length;
        // Sessions may expand beyond the initial nine rows. Allocate enough slots for
        // the highest verified persisted row instead of misclassifying row 10 as legacy.
        const slotCount=Math.max(9,...rowIndexes.filter(rowIndex=>rowIndex>=0&&rowIndex<100).map(rowIndex=>rowIndex+1));
@@ -15431,21 +15439,17 @@ window.sehResetTurnstile=function(){};
      // the compact array position. Empty rows make those indexes different.
      // Do not use existingGroups[r.index]: compact group indexes shift when blank rows exist.
      const existingByRow=new Map();
-     for(const group of existingGroups){
-       const first=group[0];
-       const order=Number(first?.sort_order);
-       if(!Number.isInteger(order)||order<10||order%10!==0){
-         throw new Error('ترتیب یکی از حرکات ذخیره‌شده قابل تشخیص نیست؛ برای جلوگیری از تطبیق اشتباه، ذخیره متوقف شد.');
-       }
-       const rowIndex=(order/10)-1;
+     const existingRowIndexes=persistedGroupRowIndexes(existingGroups);
+     if(existingGroups.length&&!existingRowIndexes){
+       throw new Error('ترتیب حرکات ذخیره‌شده با هیچ‌یک از قالب‌های معتبر قدیمی یا جدید تطبیق ندارد؛ برای جلوگیری از جابه‌جایی اطلاعات، ذخیره متوقف شد.');
+     }
+     existingGroups.forEach((group,index)=>{
+       const rowIndex=existingRowIndexes[index];
        if(existingByRow.has(rowIndex)){
          throw new Error('برای یک ردیف چند گروه ذخیره‌شده پیدا شد؛ برای جلوگیری از حذف یا جایگزینی حرکت اشتباه، ذخیره متوقف شد.');
        }
-       if(group.some(item=>Math.floor((Number(item.sort_order)||0)/10)!==rowIndex+1)){
-         throw new Error('حرکات یک گروه در ردیف‌های متفاوت ثبت شده‌اند؛ ذخیره امن متوقف شد.');
-       }
        existingByRow.set(rowIndex,group);
-     }
+     });
      const stale=[];
      const inserts=[];
      for(let i=0;i<wanted.length;i++){
