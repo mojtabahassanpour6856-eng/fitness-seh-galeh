@@ -509,7 +509,7 @@ jobs:
                 if(url.startsWith('/exercises'))return window.__mockExercises;
                 if(url.startsWith('/trainee_workout_exercises')){
                   let result=window.__mockSavedRows.slice();
-                  const day=url.match(/training_day=eq\\.([^&]+)/);
+                  const day=url.match(/training_day=eq\.([^&]+)/);
                   if(day)result=result.filter(x=>x.training_day===decodeURIComponent(day[1]));
                   return result.sort((a,b)=>a.sort_order-b.sort_order);
                 }
@@ -517,7 +517,7 @@ jobs:
               };
               window.sbWrite = async (url,method,payload) => {
                 window.__mockWrites.push({url,method,payload});
-                const id=decodeURIComponent((url.match(/id=eq\\.([^&]+)/)||[])[1]||'');
+                const id=decodeURIComponent((url.match(/id=eq\.([^&]+)/)||[])[1]||'');
                 if(method==='PATCH'){
                   const row=window.__mockSavedRows.find(x=>String(x.id)===id);
                   if(!row)return [];
