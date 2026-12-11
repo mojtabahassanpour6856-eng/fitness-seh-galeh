@@ -564,7 +564,30 @@ jobs:
               return { writes };
             });
             assert.equal(fallback.writes, 0, 'when session identity cannot be read, the editor must stop before writing to avoid duplicate or misplaced movements');
-            console.log('PASS: actual save handler validated 9-row payload, grouped systems, and safe no-write behavior when session metadata is unavailable; mocked storage only.');
+
+            // Non-contiguous legacy numbering is genuinely ambiguous: keep it visible but read-only.
+            const ambiguous = await page.evaluate(async () => {
+              eval('currentWorkoutPlanId = 444;');
+              window.__mockSavedRows = [
+                {id:51,workout_plan_id:444,exercise_id:301,sets:3,reps:'10',rest_seconds:60,sort_order:1,training_system:'normal',group_key:null,training_day:'جلسه اول'},
+                {id:52,workout_plan_id:444,exercise_id:302,sets:3,reps:'10',rest_seconds:60,sort_order:3,training_system:'normal',group_key:null,training_day:'جلسه اول'}
+              ];
+              window.__mockExercises = [301,302].map(id=>({id,name:'Ambiguous test '+id}));
+              let writes=0;
+              window.sbGet = async url => url.startsWith('/exercises')?window.__mockExercises:
+                url.startsWith('/trainee_workout_exercises')?window.__mockSavedRows:[];
+              window.sbWrite = async () => {writes++;return [];};
+              await window.loadWorkoutForClient();
+              const button=document.querySelector('#sehAddSessionMovementsBtn');
+              const warning=document.querySelector('#sehWorkoutSessionCards')?.textContent||'';
+              await window.saveWorkoutNineTable();
+              return {writes,disabled:!!button?.disabled,warning};
+            });
+            assert.equal(ambiguous.disabled,true,'non-contiguous legacy row numbers must keep the session save button disabled');
+            assert.match(ambiguous.warning,/شماره ردیف‌های اصلی با اطمینان قابل تشخیص نیست/,'ambiguous legacy layout must remain visible as a read-only warning');
+            assert.equal(ambiguous.writes,0,'ambiguous legacy rows must never be patched, inserted, or deleted');
+
+            console.log('PASS: actual save handler validates grouped sessions, shared legacy row mapping, ambiguous legacy read-only protection, and missing-metadata no-write behavior; mocked storage only.');
             await browser.close();
           })().catch(err => { console.error(err); process.exit(1); });
           NODE
