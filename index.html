@@ -5040,6 +5040,7 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
     if(window.__workoutAddBusy)return;
     const rows=Array.isArray(workoutExercisesCache)?workoutExercisesCache:[];
     const day=String(byId('workoutDay')?.value||'');
+    if(!day){alert('ابتدا جلسه تمرینی را مشخص کنید.');return;}
     if(rows.some(x=>!String(x.training_day||''))){alert('این برنامه ردیف‌های قدیمی بدون برچسب جلسه دارد؛ ابتدا باید چیدمان آن‌ها تعیین تکلیف شود. حرکت جدید اضافه نشد.');return;}
     const dayRows=rows.filter(x=>String(x.training_day||'')===day);
     if(dayRows.some(x=>!Number.isInteger(Number(x.sort_order))||Number(x.sort_order)<10)){alert('شماره‌گذاری حرکات این جلسه قدیمی یا نامشخص است؛ برای جلوگیری از به‌هم‌ریختن ترتیب، حرکت جدید اضافه نشد.');return;}
