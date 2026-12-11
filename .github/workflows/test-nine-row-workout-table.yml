@@ -486,12 +486,13 @@ jobs:
               await window.saveWorkoutNineTable();
               return {
                 patchCount,
-                firstRow: window.__mockSavedRows.find(x => String(x.id) === '1')
+                firstRow: window.__mockSavedRows.find(x => String(x.id) === '1'),
+                secondRow: window.__mockSavedRows.find(x => String(x.id) === '2')
               };
             });
             assert.equal(rollbackResult.patchCount, 4, 'both attempted PATCHes, including the uncertain failed request, and both compensating restores must run');
             assert.equal(String(rollbackResult.firstRow.sets), '5', 'the first successfully edited row must be restored after the second PATCH fails');
-            assert.equal(String(window.__mockSavedRows.find(x => String(x.id) === '2').sets), '3', 'the row whose PATCH response failed must retain its original value');
+            assert.equal(String(rollbackResult.secondRow.sets), '3', 'the row whose PATCH response failed must retain its original value');
 
             // If session metadata cannot be read, refuse to write rather than guess which saved session to overwrite.
             for (let i = 0; i < rows.length; i++) {
