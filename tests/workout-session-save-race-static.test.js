@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
+const serviceWorker = fs.readFileSync('sw.js', 'utf8');
 const plannerStart = html.indexOf('<script id="seh-six-session-workout-planner">');
 assert.notEqual(plannerStart, -1, 'six-session planner script must exist');
 const plannerEnd = html.indexOf('</script>', plannerStart);
@@ -26,4 +27,29 @@ assert.ok(save.indexOf('const verifiedBeforeCleanup=await sbGet') >= 0, 'desired
 assert.ok(save.indexOf('if(missingExpected)throw new Error') < save.indexOf('for(const old of stale)'), 'stale rows must not be deleted unless every desired row is verified');
 assert.match(save, /const expectedRows=wanted\.flatMap/, 'verification must cover every selected exercise, including grouped movements');
 
-console.log('PASS: workout session save is serialized, session-scoped, and count-verified.');
+
+assert.match(save, /if\(ambiguousSessionLayouts\.has\(sessionIndex\)\)throw new Error/, 'ambiguous layouts must be rejected before any plan creation or database write');
+assert.match(save, /if\(legacyPreviewOnly\)throw new Error/, 'an all-unassigned legacy plan must remain read-only until explicitly resolved');
+assert.match(save, /legacyUnassignedRows&&sessionRows\.length===0/, 'mixed legacy plans must block only sessions whose old rows cannot be identified');
+assert.match(planner, /b\.disabled=!!saveInFlight\|\|blocked/, 'the save button must be truly disabled for ambiguous or unassigned layouts');
+assert.match(planner, /const blocked=ambiguousSessionLayouts\.has\(active\)\|\|legacyPreviewOnly/, 'the UI must disable save for ambiguous sessions and all-unassigned legacy plans');
+assert.match(html, /hasUnassigned&&!dayRows\.length/, 'movement add paths must protect empty sessions when unassigned legacy rows exist');
+
+
+assert.equal((html.match(/if\(system==='giant'&&chosen\.length!==4\)/g) || []).length, 2, 'both legacy and current add paths must require four movements for giant sets');
+assert.match(html, /sort_order:\(index\+1\)\*10\+j/, 'copied plans must use row-based ten-step numbering per session');
+assert.match(html, /const validDays=Array\.from\(document\.getElementById\('workoutDay'\)/, 'copy must reject source rows without an explicit session');
+assert.match(html, /members=grouped\?\(workoutExercisesCache\|\|\[\]\)\.filter/, 'deleting a grouped movement must resolve the whole group');
+assert.match(html, /const reordered=groups\.slice\(\);\[reordered\[from\],reordered\[to\]\]/, 'moving a grouped movement must move the logical group, not a single member');
+assert.match(serviceWorker, /seh-shell-v30/, 'service worker cache must be versioned with the changed app shell');
+
+
+assert.match(html, /const day=String\(\$id\('workoutDay'\)\?\.value\|\|''\)/, 'legacy add path must choose the session before assigning order');
+assert.match(html, /const day=String\(byId\('workoutDay'\)\?\.value\|\|''\)/, 'current add path must choose the session before assigning order');
+assert.match(html, /maxPlanOrder\+1000\+index/, 'group reordering must stage rows at temporary unique sort orders before swapping');
+assert.match(html, /changes\.slice\(\)\.reverse\(\)/, 'group reorder failure must attempt to restore every row, including a request with an uncertain response');
+assert.match(html, /شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد/, 'group reorder must stop if the selected trainee or plan changes mid-operation');
+
+assert.match(html, /if\(!day\)\{alert\('ابتدا جلسه تمرینی را مشخص کنید\.'\);return;\}/, 'the current add path must never create an unassigned row');
+
+console.log('PASS: workout session safety, grouped operations, copy numbering, and giant-set consistency checks.');
