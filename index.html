@@ -15561,16 +15561,19 @@ window.sehResetTurnstile=function(){};
          }
        }catch(rollbackError){rollbackFailures.push({id:item.id,operation:'restore-deleted',error:rollbackError?.message||String(rollbackError)});}
      }
-     // Remove inserts confirmed by PostgREST before the failure.
-     for(const item of insertedSnapshots.slice().reverse()){
-       try{
-         const present=await sbGet('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId)+'&select=id&limit=1');
-         if(present.length)await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'DELETE');
-       }catch(rollbackError){rollbackFailures.push({id:item.id,operation:'remove-inserted',error:rollbackError?.message||String(rollbackError)});}
-     }
      for(const item of patchedSnapshots.slice().reverse()){
        try{await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'PATCH',item.snapshot);}
-       catch(rollbackError){rollbackFailures.push({id:item.id,error:rollbackError?.message||String(rollbackError)});}
+       catch(rollbackError){rollbackFailures.push({id:item.id,operation:'restore-patched',error:rollbackError?.message||String(rollbackError)});}
+     }
+     // Keep confirmed inserts if any earlier compensation failed. Extra rows are safer
+     // to inspect manually than deleting the only recoverable copy of a movement.
+     if(!rollbackFailures.length){
+       for(const item of insertedSnapshots.slice().reverse()){
+         try{
+           const present=await sbGet('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId)+'&select=id&limit=1');
+           if(present.length)await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'DELETE');
+         }catch(rollbackError){rollbackFailures.push({id:item.id,operation:'remove-inserted',error:rollbackError?.message||String(rollbackError)});}
+       }
      }
      if(rollbackFailures.length){
        console.error('بازیابی تغییرات نیمه‌کاره بعضی حرکات ناموفق بود',rollbackFailures);
@@ -15578,7 +15581,7 @@ window.sehResetTurnstile=function(){};
      }
      console.error('ذخیره/ویرایش جلسه ناموفق بود',e);
      try{if(same(currentClient?.id,traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();}catch(_){}
-     alert('ذخیره کامل تأیید نشد. اطلاعات حذف‌شده‌ای عمداً پاک‌سازی نشدند.\\n'+(e?.message||String(e)));
+     alert('ذخیره کامل تأیید نشد. وضعیت داده‌های این جلسه بازخوانی و بررسی شد؛ اگر هشدار عملیات جبرانی نمایش داده شد، پیش از ذخیره مجدد باید بازبینی دستی انجام شود.\\n'+(e?.message||String(e)));
    }
  }
  function install(){
