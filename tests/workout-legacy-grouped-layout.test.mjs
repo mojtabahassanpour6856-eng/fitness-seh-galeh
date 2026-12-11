@@ -32,6 +32,17 @@ assert.deepEqual(Array.from(resolve(groups(
   [row(8, 'giant', 'g-1'), row(9, 'giant', 'g-1'), row(10, 'giant', 'g-1'), row(11, 'giant', 'g-1')]
 ))), [0, 1, 2, 3, 4], 'legacy sequential movement numbering supports mixed normal, superset, triset, and giant-set rows');
 
+
+assert.deepEqual(Array.from(resolve(groups(
+  [row(16)], [row(17, 'superset', 's-offset'), row(18, 'superset', 's-offset')],
+  [row(19)], [row(20, 'triset', 't-offset'), row(21, 'triset', 't-offset'), row(22, 'triset', 't-offset')]
+))), [0, 1, 2, 3], 'legacy grouped sessions with a continuous global offset remain supported');
+
+assert.deepEqual(Array.from(resolve(groups(
+  [row(23, 'superset', 's-fourth'), row(24, 'superset', 's-fourth')],
+  [row(25)], [row(26)]
+))), [0, 1, 2], 'legacy fourth-session offsets remain supported');
+
 assert.equal(resolve(groups(
   [row(1, 'superset', 's-1')]
 )), null, 'incomplete supersets must remain ambiguous');
@@ -60,5 +71,15 @@ assert.equal(resolve(groups(
 assert.equal(resolve(groups(
   [row(0)], [row(1)]
 )), null, 'zero-based or invalid legacy numbering must remain ambiguous');
+
+
+const restoreStart = html.indexOf(' function restore(){');
+const restoreEnd = html.indexOf(' function updateButton(){', restoreStart);
+assert.ok(restoreStart >= 0 && restoreEnd > restoreStart, 'session restore function must exist');
+const restoreSource = html.slice(restoreStart, restoreEnd);
+assert.ok(restoreSource.includes("box.hidden=!['superset','triset','giant'].includes(r.system);"),
+  'group movement checklist must be visible for grouped systems');
+assert.ok(!restoreSource.includes('if(box)box.hidden=true;'),
+  'restore must not unconditionally hide grouped movement checklists');
 
 console.log('PASS: modern, compact legacy, and strictly validated legacy grouped session layouts.');
