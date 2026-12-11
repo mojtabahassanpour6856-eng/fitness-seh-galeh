@@ -15508,16 +15508,20 @@ window.sehResetTurnstile=function(){};
          // The insert may have committed even if its representation was truncated or lost.
          // Reconcile by the unique planned row coordinates before aborting, so committed
          // inserts can still be identified and compensated instead of being orphaned.
-         const reconciled=await sbGet('/trainee_workout_exercises?workout_plan_id=eq.'+encodeURIComponent(planId)+'&training_day=eq.'+encodeURIComponent(sessionName)+'&select=*&order=sort_order.asc');
-         inserts.forEach(payload=>{
-           const row=reconciled.find(candidate=>Number(candidate.sort_order)===Number(payload.sort_order)&&
-             String(candidate.exercise_id)===String(payload.exercise_id)&&Number(candidate.sets)===Number(payload.sets)&&
-             String(candidate.reps??'')===String(payload.reps)&&Number(candidate.rest_seconds)===Number(payload.rest_seconds)&&
-             String(candidate.training_system||'normal')===String(payload.training_system||'normal')&&
-             String(candidate.group_key||'')===String(payload.group_key||''));
-           if(row&&row.id!=null&&!insertedSnapshots.some(item=>String(item.id)===String(row.id)))insertedSnapshots.push({id:String(row.id),snapshot:row});
-         });
-         throw new Error('پاسخ ثبت حرکات ناقص بود؛ رکوردهای درج‌شده بازخوانی و برای عملیات جبرانی شناسایی شدند. پاک‌سازی حرکات قدیمی انجام نشد.');
+         try{
+           const reconciled=await sbGet('/trainee_workout_exercises?workout_plan_id=eq.'+encodeURIComponent(planId)+'&training_day=eq.'+encodeURIComponent(sessionName)+'&select=*&order=sort_order.asc');
+           inserts.forEach(payload=>{
+             const row=reconciled.find(candidate=>Number(candidate.sort_order)===Number(payload.sort_order)&&
+               String(candidate.exercise_id)===String(payload.exercise_id)&&Number(candidate.sets)===Number(payload.sets)&&
+               String(candidate.reps??'')===String(payload.reps)&&Number(candidate.rest_seconds)===Number(payload.rest_seconds)&&
+               String(candidate.training_system||'normal')===String(payload.training_system||'normal')&&
+               String(candidate.group_key||'')===String(payload.group_key||''));
+             if(row&&row.id!=null&&!insertedSnapshots.some(item=>String(item.id)===String(row.id)))insertedSnapshots.push({id:String(row.id),snapshot:row});
+           });
+         }catch(reconcileError){
+           recoveryWarnings.push({operation:'reconcile-incomplete-post-response',error:reconcileError?.message||String(reconcileError)});
+         }
+         throw new Error('پاسخ ثبت حرکات ناقص بود؛ وضعیت رکوردهای درج‌شده بازخوانی شد و عملیات جبرانی آغاز می‌شود. پاک‌سازی حرکات قدیمی انجام نشد.');
        }
      }
      /* Verify every intended movement before deleting obsolete rows. If an insert/update
