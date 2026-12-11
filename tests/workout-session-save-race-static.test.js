@@ -26,10 +26,10 @@ assert.match(save, /verified\.length!==expectedCount/, 'save must verify the sto
 assert.ok(save.indexOf('const verifiedBeforeCleanup=await sbGet') >= 0, 'desired rows must be read back before cleanup');
 assert.ok(save.indexOf('if(missingExpected)throw new Error') < save.indexOf('for(const old of stale)'), 'stale rows must not be deleted unless every desired row is verified');
 assert.match(save, /const expectedRows=wanted\.flatMap/, 'verification must cover every selected exercise, including grouped movements');
-assert.match(planner, /function persistedGroupRowIndexes\\(groups\\)/, 'load and save must share one persisted-row index resolver');
-assert.match(planner, /const rowIndexes=persistedGroupRowIndexes\\(groups\\)\\|\\|\\[\\]/, 'hydration must use the shared legacy-aware row resolver');
-assert.match(save, /const existingRowIndexes=persistedGroupRowIndexes\\(existingGroups\\)/, 'save must use the same legacy-aware row resolver as hydration');
-assert.match(planner, /function legacyCompactRowIndexes\\(groups\\)/, 'legacy compact mapping must remain narrowly limited to verifiable single-movement sequences');
+assert.match(planner, /function persistedGroupRowIndexes\(groups\)/, 'load and save must share one persisted-row index resolver');
+assert.match(planner, /const rowIndexes=persistedGroupRowIndexes\(groups\)\|\|\[\]/, 'hydration must use the shared legacy-aware row resolver');
+assert.match(save, /const existingRowIndexes=persistedGroupRowIndexes\(existingGroups\)/, 'save must use the same legacy-aware row resolver as hydration');
+assert.match(planner, /function legacyCompactRowIndexes\(groups\)/, 'legacy compact mapping must remain narrowly limited to verifiable single-movement sequences');
 
 
 assert.match(save, /if\(ambiguousSessionLayouts\.has\(sessionIndex\)\)throw new Error/, 'ambiguous layouts must be rejected before any plan creation or database write');
