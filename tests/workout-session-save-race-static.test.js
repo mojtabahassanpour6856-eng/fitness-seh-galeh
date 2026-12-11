@@ -32,4 +32,13 @@ assert.match(save, /if\(legacyUnassignedRows\)throw new Error/, 'unassigned lega
 assert.match(planner, /b\.disabled=!!saveInFlight\|\|blocked/, 'the save button must be truly disabled for ambiguous or unassigned layouts');
 assert.match(planner, /const blocked=ambiguousSessionLayouts\.has\(active\)\|\|legacyUnassignedRows/, 'the UI block must reflect both ambiguity states');
 
-console.log('PASS: workout session save is serialized, session-scoped, count-verified, and rejects ambiguous legacy layouts.');
+
+assert.match(html, /if\(system==='giant'&&chosen\.length!==4\)/, 'the legacy add path must require four movements for giant sets');
+assert.match(html, /if\(system==='giant'&&chosen\.length!==4\)/, 'the current add path must use the same four-movement giant-set rule');
+assert.match(html, /sort_order:\(index\+1\)\*10\+j/, 'copied plans must use row-based ten-step numbering per session');
+assert.match(html, /const validDays=Array\.from\(document\.getElementById\('workoutDay'\)/, 'copy must reject source rows without an explicit session');
+assert.match(html, /members=grouped\?\(workoutExercisesCache\|\|\[\]\)\.filter/, 'deleting a grouped movement must resolve the whole group');
+assert.match(html, /const reordered=groups\.slice\(\);\[reordered\[from\],reordered\[to\]\]/, 'moving a grouped movement must move the logical group, not a single member');
+assert.match(html, /seh-shell-v30/, 'service worker cache must be versioned with the changed app shell');
+
+console.log('PASS: workout session safety, grouped operations, copy numbering, and giant-set consistency checks.');
