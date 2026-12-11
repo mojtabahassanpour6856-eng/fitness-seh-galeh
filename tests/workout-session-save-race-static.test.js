@@ -41,4 +41,10 @@ assert.match(html, /members=grouped\?\(workoutExercisesCache\|\|\[\]\)\.filter/,
 assert.match(html, /const reordered=groups\.slice\(\);\[reordered\[from\],reordered\[to\]\]/, 'moving a grouped movement must move the logical group, not a single member');
 assert.match(serviceWorker, /seh-shell-v30/, 'service worker cache must be versioned with the changed app shell');
 
+
+assert.match(html, /const day=String\(\$id\('workoutDay'\)\?\.value\|\|''\)/, 'legacy add path must choose the session before assigning order');
+assert.match(html, /const day=String\(byId\('workoutDay'\)\?\.value\|\|''\)/, 'current add path must choose the session before assigning order');
+assert.match(html, /maxPlanOrder\+1000\+index/, 'group reordering must stage rows at temporary unique sort orders before swapping');
+assert.match(html, /شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد/, 'group reorder must stop if the selected trainee or plan changes mid-operation');
+
 console.log('PASS: workout session safety, grouped operations, copy numbering, and giant-set consistency checks.');
