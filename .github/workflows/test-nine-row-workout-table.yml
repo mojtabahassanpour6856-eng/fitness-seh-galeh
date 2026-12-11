@@ -470,6 +470,28 @@ jobs:
             assert.equal(editResult.writes.filter(x => x === 'PATCH').length, 15, 'the second save should update existing movement rows');
             assert.equal(String(editResult.firstRow.sets), '5', 'the changed set count must be persisted to the existing row');
 
+            // A mid-edit PATCH failure must compensate every earlier successful PATCH.
+            await rows[0].locator('.w9-sets').evaluate(el => { el.value = '6'; if (el.nextElementSibling?.classList.contains('seh-touch-choice-select')) el.nextElementSibling.value = '6'; });
+            const rollbackResult = await page.evaluate(async () => {
+              let patchCount = 0;
+              window.sbWrite = async (url, method, payload) => {
+                if (method !== 'PATCH') throw new Error('Unexpected write during rollback test: ' + method);
+                patchCount++;
+                const id = decodeURIComponent((url.match(/id=eq\\.([^&]+)/)||[])[1]||'');
+                if (patchCount === 2) throw new Error('simulated second PATCH failure');
+                const index = window.__mockSavedRows.findIndex(x => String(x.id) === String(id));
+                if (index >= 0) window.__mockSavedRows[index] = {...window.__mockSavedRows[index], ...payload};
+                return index >= 0 ? [window.__mockSavedRows[index]] : [];
+              };
+              await window.saveWorkoutNineTable();
+              return {
+                patchCount,
+                firstRow: window.__mockSavedRows.find(x => String(x.id) === '1')
+              };
+            });
+            assert.equal(rollbackResult.patchCount, 3, 'the first PATCH, injected failure, and compensating rollback must all run');
+            assert.equal(String(rollbackResult.firstRow.sets), '5', 'the first successfully edited row must be restored after the second PATCH fails');
+
             // If session metadata cannot be read, refuse to write rather than guess which saved session to overwrite.
             for (let i = 0; i < rows.length; i++) {
               await rows[i].locator('.w9-system').selectOption(systems[i]);
