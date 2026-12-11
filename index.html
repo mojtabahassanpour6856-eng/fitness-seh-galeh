@@ -15415,6 +15415,7 @@ window.sehResetTurnstile=function(){};
      if(!Number.isFinite(Number(r.setsRaw))||Number(r.setsRaw)<1)return alert('تعداد ست ردیف '+(r.index+1)+' باید حداقل ۱ باشد.');
      if(!Number.isFinite(Number(r.restRaw))||Number(r.restRaw)<0)return alert('استراحت ردیف '+(r.index+1)+' معتبر نیست.');
    }
+   const patchedSnapshots=[];
    try{
      // Read the exact plan first. Never infer a session from unlabelled legacy rows.
      let allRows;
@@ -15457,6 +15458,7 @@ window.sehResetTurnstile=function(){};
          const payload={workout_plan_id:planIdValue,exercise_id:r.exerciseIds[j],sets:Number(r.setsRaw),reps:r.reps,rest_seconds:Number(r.restRaw),sort_order:(r.index+1)*10+j,training_system:r.system,group_key:groupKey,training_day:sessionName};
          if(old){
            const patch={exercise_id:payload.exercise_id,sets:payload.sets,reps:payload.reps,rest_seconds:payload.rest_seconds,sort_order:payload.sort_order,training_system:payload.training_system,group_key:payload.group_key,training_day:payload.training_day};
+           patchedSnapshots.push({id:String(old.id),snapshot:{exercise_id:old.exercise_id,sets:old.sets,reps:old.reps,rest_seconds:old.rest_seconds,sort_order:old.sort_order,training_system:old.training_system,group_key:old.group_key,training_day:old.training_day}});
            await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(old.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'PATCH',patch);
          }else{
            inserts.push({...payload,is_completed:false,notes:null});
@@ -15511,6 +15513,12 @@ window.sehResetTurnstile=function(){};
      restore();capture();renderTabs();updateButton();
      alert('تغییرات '+sessionName+' ذخیره و از پایگاه داده بازخوانی شد.');
    }catch(e){
+     const rollbackFailures=[];
+     for(const item of patchedSnapshots.slice().reverse()){
+       try{await sbWrite('/trainee_workout_exercises?id=eq.'+encodeURIComponent(item.id)+'&workout_plan_id=eq.'+encodeURIComponent(planId),'PATCH',item.snapshot);}
+       catch(rollbackError){rollbackFailures.push({id:item.id,error:rollbackError?.message||String(rollbackError)});}
+     }
+     if(rollbackFailures.length)console.error('بازیابی تغییرات نیمه‌کاره بعضی حرکات ناموفق بود',rollbackFailures);
      console.error('ذخیره/ویرایش جلسه ناموفق بود',e);
      try{if(same(currentClient?.id,traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();}catch(_){}
      alert('ذخیره کامل تأیید نشد. اطلاعات حذف‌شده‌ای عمداً پاک‌سازی نشدند.\\n'+(e?.message||String(e)));
