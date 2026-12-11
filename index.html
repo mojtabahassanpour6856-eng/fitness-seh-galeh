@@ -5158,7 +5158,6 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
     const changes=[];
     reordered.forEach((group,index)=>group.forEach((x,j)=>changes.push({id:x.id,old:Number(x.sort_order),next:(index+1)*10+j})));
     const maxPlanOrder=Math.max(0,...allRows.map(x=>Number(x.sort_order)||0));
-    const applied=[];
     const patchOrder=async(change,value)=>sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(change.id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'PATCH',{sort_order:value});
     try{
       // Move every affected row to a unique temporary order first, avoiding collisions.
@@ -5166,12 +5165,11 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
         if(!same(currentTraineeId(),traineeId)||!same(currentWorkoutPlanId,planId))throw new Error('شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد؛ عملیات متوقف شد.');
         const change=changes[index];
         await patchOrder(change,maxPlanOrder+1000+index);
-        applied.push(change);
       }
       for(const change of changes){if(!same(currentTraineeId(),traineeId)||!same(currentWorkoutPlanId,planId))throw new Error('شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد؛ عملیات متوقف شد.');await patchOrder(change,change.next);}
       if(same(currentTraineeId(),traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();
     }catch(e){
-      for(const change of applied.reverse())try{await patchOrder(change,change.old);}catch(rollback){console.error('Workout group reorder rollback failed:',rollback);}
+      for(const change of changes.slice().reverse())try{await patchOrder(change,change.old);}catch(rollback){console.error('Workout group reorder rollback failed:',rollback);}
       alert('جابه‌جایی گروه کامل نشد؛ بازیابی ترتیب قبلی تلاش شد.\\n'+(e.message||String(e)));
     }
   };
