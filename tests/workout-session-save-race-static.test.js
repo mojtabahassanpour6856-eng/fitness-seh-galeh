@@ -47,6 +47,7 @@ assert.match(serviceWorker, /seh-shell-v30/, 'service worker cache must be versi
 assert.match(html, /const day=String\(\$id\('workoutDay'\)\?\.value\|\|''\)/, 'legacy add path must choose the session before assigning order');
 assert.match(html, /const day=String\(byId\('workoutDay'\)\?\.value\|\|''\)/, 'current add path must choose the session before assigning order');
 assert.match(html, /maxPlanOrder\+1000\+index/, 'group reordering must stage rows at temporary unique sort orders before swapping');
+assert.match(html, /changes\.slice\(\)\.reverse\(\)/, 'group reorder failure must attempt to restore every row, including a request with an uncertain response');
 assert.match(html, /شاگرد یا برنامه هنگام جابه‌جایی تغییر کرد/, 'group reorder must stop if the selected trainee or plan changes mid-operation');
 
 assert.match(html, /if\(!day\)\{alert\('ابتدا جلسه تمرینی را مشخص کنید\.'\);return;\}/, 'the current add path must never create an unassigned row');
