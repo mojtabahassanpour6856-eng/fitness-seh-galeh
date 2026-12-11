@@ -23,6 +23,12 @@ assert.doesNotMatch(save, /names\[active\]/, 'save must not read a mutable activ
 assert.match(save, /workout_plan_id:planIdValue/, 'new rows must target the snapshotted plan id');
 assert.match(save, /active!==sessionIndex/, 'save must abort if the active session changes');
 assert.match(save, /verified\.length!==expectedCount/, 'save must verify the stored movement count');
+assert.match(save, /const insertedSnapshots=\[\]/, 'newly inserted rows must be tracked for compensating cleanup');
+assert.match(save, /const deletedSnapshots=\[\]/, 'stale rows must be snapshotted before delete attempts');
+assert.match(save, /restore-deleted/, 'a partially completed stale-row deletion must attempt to restore removed rows');
+assert.match(save, /remove-inserted/, 'a failed save must attempt to remove confirmed inserts');
+assert.match(save, /const finalMismatch=verified\.length!==expectedCount/, 'final read-back must verify content as well as row count');
+assert.match(save, /بخشی از عملیات جبرانی هم ناموفق بود/, 'rollback failure must be surfaced as a critical warning');
 assert.ok(save.indexOf('const verifiedBeforeCleanup=await sbGet') >= 0, 'desired rows must be read back before cleanup');
 assert.ok(save.indexOf('if(missingExpected)throw new Error') < save.indexOf('for(const old of stale)'), 'stale rows must not be deleted unless every desired row is verified');
 assert.match(save, /const expectedRows=wanted\.flatMap/, 'verification must cover every selected exercise, including grouped movements');
