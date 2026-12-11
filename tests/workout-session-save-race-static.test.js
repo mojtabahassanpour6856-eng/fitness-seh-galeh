@@ -30,6 +30,8 @@ assert.match(save, /if\(!rollbackFailures\.length\)\{[\s\S]*?remove-inserted/, '
 assert.match(save, /remove-inserted/, 'a failed save must attempt to remove confirmed inserts');
 assert.match(save, /const finalMismatch=verified\.length!==expectedCount/, 'final read-back must verify content as well as row count');
 assert.match(save, /const reconciled=await sbGet/, 'uncertain or incomplete POST responses must be reconciled by reading committed rows');
+assert.match(save, /const reconciledAfterError=await sbGet/, 'a POST that throws after committing must be reconciled before aborting');
+assert.match(save, /const unmatchedBeforeCleanup=verifiedBeforeCleanup\.slice\(\)/, 'pre-cleanup verification must match expected rows one-to-one');
 assert.match(save, /const unmatchedFinalRows=verified\.slice\(\)/, 'final content verification must consume matches one-to-one and reject duplicates');
 assert.match(save, /بخشی از عملیات جبرانی هم ناموفق بود/, 'rollback failure must be surfaced as a critical warning');
 assert.ok(save.indexOf('const verifiedBeforeCleanup=await sbGet') >= 0, 'desired rows must be read back before cleanup');
