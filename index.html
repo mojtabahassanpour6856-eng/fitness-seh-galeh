@@ -3446,7 +3446,7 @@ window.loadDashboard = loadDashboard;
     if(!chosen.length)return alert(groupMode?'حرکت‌های گروه را انتخاب کنید.':'حرکت را انتخاب کنید.');
     if(system==='superset'&&chosen.length!==2)return alert('برای سوپرست دقیقاً دو حرکت انتخاب کنید.');
     if(system==='triset'&&chosen.length!==3)return alert('برای تری‌ست دقیقاً سه حرکت انتخاب کنید.');
-    if(system==='giant'&&chosen.length!==3)return alert('برای جاینت‌ست دقیقاً سه حرکت انتخاب کنید.');
+    if(system==='giant'&&chosen.length!==4)return alert('برای جاینت‌ست دقیقاً چهار حرکت انتخاب کنید.');
     const baseOrder=workoutExercisesCache.length?Math.max(...workoutExercisesCache.map(x=>Number(x.sort_order)||0))+1:1;
     let groupKey=$id('workoutGroup')?.value.trim()||null;
     if(groupMode&&!groupKey)groupKey=(system==='superset'?'SS':system==='triset'?'TS':'GS')+'-'+Date.now().toString(36).toUpperCase();
@@ -4021,7 +4021,7 @@ const plans=workoutResult.data||[], nutrition=nutritionResult.data||[];
     rows.forEach((x,i)=>{
       const sys=x.training_system||'normal';
       const grouped=sys!=='normal'&&!!x.group_key;
-      const key=grouped?sys+'|'+String(x.group_key):'single|'+String(x.id);
+      const key=grouped?sys+'|'+String(x.training_day||'')+'|'+String(x.group_key):'single|'+String(x.id);
       if(!map.has(key)){map.set(key,[]);groups.push(key);}
       map.get(key).push({...x,_i:i});
     });
@@ -5029,10 +5029,16 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
       : [byId('workoutExercise')?.value].filter(Boolean);
     if(!chosen.length){alert(groupMode?'حرکت‌های گروه را انتخاب کنید.':'حرکت را انتخاب کنید.');return;}
     if(system==='superset'&&chosen.length!==2){alert('برای سوپرست دقیقاً دو حرکت انتخاب کنید.');return;}
-    if((system==='triset'||system==='giant')&&chosen.length!==3){alert('برای تری‌ست و جاینت‌ست دقیقاً سه حرکت انتخاب کنید.');return;}
+    if(system==='triset'&&chosen.length!==3){alert('برای تری‌ست دقیقاً سه حرکت انتخاب کنید.');return;}
+    if(system==='giant'&&chosen.length!==4){alert('برای جاینت‌ست دقیقاً چهار حرکت انتخاب کنید.');return;}
     if(window.__workoutAddBusy)return;
     const rows=Array.isArray(workoutExercisesCache)?workoutExercisesCache:[];
-    const baseOrder=rows.length?Math.max(...rows.map(x=>Number(x.sort_order)||0))+1:1;
+    const day=String(byId('workoutDay')?.value||'');
+    if(rows.some(x=>!String(x.training_day||''))){alert('این برنامه ردیف‌های قدیمی بدون برچسب جلسه دارد؛ ابتدا باید چیدمان آن‌ها تعیین تکلیف شود. حرکت جدید اضافه نشد.');return;}
+    const dayRows=rows.filter(x=>String(x.training_day||'')===day);
+    if(dayRows.some(x=>!Number.isInteger(Number(x.sort_order))||Number(x.sort_order)<10)){alert('شماره‌گذاری حرکات این جلسه قدیمی یا نامشخص است؛ برای جلوگیری از به‌هم‌ریختن ترتیب، حرکت جدید اضافه نشد.');return;}
+    const rowAnchors=dayRows.map(x=>Math.floor(Number(x.sort_order)/10)*10);
+    const baseOrder=rowAnchors.length?Math.max(...rowAnchors)+10:10;
     let groupKey=(byId('workoutGroup')?.value||'').trim()||null;
     if(groupMode&&!groupKey)groupKey=(system==='superset'?'SS':system==='triset'?'TS':'GS')+'-'+Date.now().toString(36).toUpperCase();
     const base={workout_plan_id:planId,sets:+(byId('workoutSets')?.value)||0,reps:(byId('workoutReps')?.value||'').trim()||null,rest_seconds:+(byId('workoutRest')?.value)||0,notes:(byId('workoutExerciseNotes')?.value||'').trim()||null,training_system:system,group_key:groupKey,training_day:byId('workoutDay')?.value||null,is_completed:false};
@@ -5089,9 +5095,18 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
     const traineeId=currentTraineeId(),planId=currentWorkoutPlanId;
     const row=(workoutExercisesCache||[]).find(x=>same(x.id,id));
     if(!traineeId||!row||!same(workoutPlanOwnerId,traineeId)||!same(row.workout_plan_id,planId)){alert('حرکت متعلق به برنامه فعلی نیست؛ فهرست را دوباره بارگذاری کنید.');return;}
-    if(!confirm('این حرکت از برنامه حذف شود؟'))return;
-    try{await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'DELETE');if(same(currentTraineeId(),traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();}
-    catch(e){alert('حذف حرکت انجام نشد.\n'+(e.message||String(e)));}
+    const grouped=['superset','triset','giant'].includes(String(row.training_system||''))&&!!row.group_key;
+    const members=grouped?(workoutExercisesCache||[]).filter(x=>same(x.workout_plan_id,planId)&&same(x.training_day,row.training_day)&&same(x.training_system,row.training_system)&&same(x.group_key,row.group_key)):[row];
+    const label=grouped?'کل گروه '+(row.training_system==='superset'?'سوپرست':row.training_system==='triset'?'تری‌ست':'جاینت‌ست')+' شامل '+members.length+' حرکت':'این حرکت';
+    if(!confirm(label+' از برنامه حذف شود؟ برای جلوگیری از باقی‌ماندن گروه ناقص، اعضای گروه با هم حذف می‌شوند.'))return;
+    try{
+      if(grouped){
+        let filter=`workout_plan_id=eq.${encodeURIComponent(planId)}&training_system=eq.${encodeURIComponent(row.training_system)}&group_key=eq.${encodeURIComponent(row.group_key)}`;
+        filter+=row.training_day?`&training_day=eq.${encodeURIComponent(row.training_day)}`:'&training_day=is.null';
+        await sbWrite('/trainee_workout_exercises?'+filter,'DELETE');
+      }else await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'DELETE');
+      if(same(currentTraineeId(),traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();
+    }catch(e){alert('حذف حرکت/گروه انجام نشد.\n'+(e.message||String(e)));}
   };
 
   window.editWorkoutExercise=async function(id){
@@ -5109,15 +5124,41 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
   window.moveWorkoutExercise=async function(id,dir){
     const traineeId=currentTraineeId(),planId=currentWorkoutPlanId;
     if(!traineeId||!same(workoutPlanOwnerId,traineeId)){alert('ابتدا برنامه تمرینی شاگرد را بارگذاری کنید.');return;}
-    const rows=[...(workoutExercisesCache||[])].filter(x=>same(x.workout_plan_id,planId)).sort((a,b)=>(+a.sort_order||0)-(+b.sort_order||0));
-    const i=rows.findIndex(x=>same(x.id,id)),j=i+Number(dir);if(i<0||j<0||j>=rows.length)return;
-    const a=rows[i],b=rows[j],ao=a.sort_order,bo=b.sort_order;
+    const allRows=[...(workoutExercisesCache||[])].filter(x=>same(x.workout_plan_id,planId));
+    const selected=allRows.find(x=>same(x.id,id));if(!selected)return;
+    if(!selected.training_day){alert('این حرکت برچسب جلسه ندارد و قابل جابه‌جایی امن نیست.');return;}
+    const dayRows=allRows.filter(x=>same(x.training_day,selected.training_day));
+    const groupedSystems=['superset','triset','giant'];
+    const keyOf=x=>groupedSystems.includes(String(x.training_system||''))&&x.group_key?'g:'+x.training_system+':'+x.group_key:'r:'+x.id;
+    const map=new Map();
+    dayRows.forEach(x=>{const k=keyOf(x);if(!map.has(k))map.set(k,[]);map.get(k).push(x);});
+    const groups=[...map.values()].map(g=>g.sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0))).sort((a,b)=>(Number(a[0].sort_order)||0)-(Number(b[0].sort_order)||0));
+    const seen=new Set();
+    for(const group of groups){
+      const order=Number(group[0].sort_order),anchor=Math.floor(order/10)*10;
+      if(!Number.isInteger(order)||order<10||group.some(x=>Math.floor(Number(x.sort_order)/10)*10!==anchor)||seen.has(anchor)){
+        alert('شماره‌گذاری این جلسه استاندارد و قابل تشخیص نیست؛ جابه‌جایی انجام نشد.');return;
+      }
+      seen.add(anchor);
+      const sys=String(group[0].training_system||'normal'),needed=sys==='superset'?2:(sys==='triset'?3:(sys==='giant'?4:1));
+      if(group.length!==needed){alert('یکی از گروه‌های تمرینی ناقص است؛ ابتدا ساختار گروه باید اصلاح شود.');return;}
+    }
+    const from=groups.findIndex(g=>g.some(x=>same(x.id,id))),to=from+Number(dir);
+    if(from<0||to<0||to>=groups.length)return;
+    const reordered=groups.slice();[reordered[from],reordered[to]]=[reordered[to],reordered[from]];
+    const changes=[];
+    reordered.forEach((group,index)=>group.forEach((x,j)=>changes.push({id:x.id,old:Number(x.sort_order),next:(index+1)*10+j})));
+    const applied=[];
     try{
-      await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(a.id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'PATCH',{sort_order:bo});
-      try{await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(b.id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'PATCH',{sort_order:ao});}
-      catch(e){try{await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(a.id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'PATCH',{sort_order:ao});}catch(rollback){console.error('Workout reorder rollback failed:',rollback);}throw e;}
+      for(const change of changes){
+        await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(change.id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'PATCH',{sort_order:change.next});
+        applied.push(change);
+      }
       if(same(currentTraineeId(),traineeId)&&same(currentWorkoutPlanId,planId))await window.loadWorkoutForClient();
-    }catch(e){alert('مرتب‌سازی انجام نشد. اگر خطا پس از تغییر اول رخ داد، ترتیب قبلی بازیابی شد یا باید بررسی شود.\n'+(e.message||String(e)));}
+    }catch(e){
+      for(const change of applied.reverse())try{await sbWrite(`/trainee_workout_exercises?id=eq.${encodeURIComponent(change.id)}&workout_plan_id=eq.${encodeURIComponent(planId)}`,'PATCH',{sort_order:change.old});}catch(rollback){console.error('Workout group reorder rollback failed:',rollback);}
+      alert('جابه‌جایی گروه کامل نشد؛ بازیابی ترتیب قبلی تلاش شد.\n'+(e.message||String(e)));
+    }
   };
 
   window.moveWorkoutSelected=async function(dir){
@@ -5136,18 +5177,44 @@ window.toggleExerciseFavorite=async function(id,value){try{await sbWrite(`/train
       const plans=await sbGet(`/trainee_workout_plans?trainee_id=eq.${encodeURIComponent(traineeId)}&select=*&order=created_at.desc&limit=1`);
       if(!same(currentTraineeId(),traineeId))return;
       const source=plans[0];if(!source){alert('برنامه‌ای برای کپی وجود ندارد.');return;}
+      const sourceRows=await sbGet(`/trainee_workout_exercises?workout_plan_id=eq.${encodeURIComponent(source.id)}&select=*&order=sort_order.asc,created_at.asc`);
+      const validDays=Array.from(document.getElementById('workoutDay')?.options||[]).map(o=>String(o.value||'')).filter(Boolean);
+      if(sourceRows.some(x=>!validDays.includes(String(x.training_day||''))))throw new Error('برنامه مبدأ حرکت‌هایی بدون برچسب جلسه دارد؛ برای جلوگیری از انتساب اشتباه، کپی خودکار انجام نشد. ابتدا جلسه هر حرکت مشخص شود.');
+      const groupedSystems=['superset','triset','giant'];
+      const byDay=new Map();
+      for(const row of sourceRows){
+        const day=String(row.training_day),sys=String(row.training_system||'normal');
+        const key=groupedSystems.includes(sys)&&row.group_key?'g:'+sys+':'+String(row.group_key):'r:'+String(row.id);
+        if(!byDay.has(day))byDay.set(day,new Map());
+        const groups=byDay.get(day);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);
+      }
+      const normalized=[];
+      for(const [day,groupMap] of byDay){
+        const groups=[...groupMap.values()].map(g=>g.sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)));
+        groups.sort((a,b)=>(Number(a[0].sort_order)||0)-(Number(b[0].sort_order)||0));
+        const anchors=new Set();
+        groups.forEach((group,index)=>{
+          const first=group[0],sys=String(first.training_system||'normal');
+          const order=Number(first.sort_order);
+          if(!Number.isInteger(order)||order<1||anchors.has(order))throw new Error('ترتیب برنامه مبدأ در '+day+' مبهم است؛ کپی انجام نشد.');
+          anchors.add(order);
+          const needed=sys==='superset'?2:(sys==='triset'?3:(sys==='giant'?4:1));
+          if(group.length!==needed)throw new Error('گروه '+(sys==='superset'?'سوپرست':sys==='triset'?'تری‌ست':'جاینت‌ست')+' در '+day+' ناقص است؛ کپی خودکار انجام نشد.');
+          group.forEach((x,j)=>normalized.push({source:x,day,sort_order:(index+1)*10+j}));
+        });
+      }
+      if(!same(currentTraineeId(),traineeId))return;
       const created=await sbWrite('/trainee_workout_plans','POST',{trainee_id:traineeId,title:(source.title||'برنامه تمرینی')+' - کپی',goal:source.goal||null,notes:source.notes||null});
       const newPlanId=created?.[0]?.id;if(!newPlanId)throw new Error('شناسه برنامه کپی‌شده از دیتابیس دریافت نشد.');
-      const sourceRows=await sbGet(`/trainee_workout_exercises?workout_plan_id=eq.${encodeURIComponent(source.id)}&select=*&order=sort_order.asc,created_at.asc`);
-      if(sourceRows.length){
-        const copied=sourceRows.map((x,i)=>({workout_plan_id:newPlanId,exercise_id:x.exercise_id,sets:x.sets,reps:x.reps,rest_seconds:x.rest_seconds,notes:x.notes||null,sort_order:i+1,training_system:x.training_system||'normal',group_key:x.group_key||null,training_day:x.training_day||null,is_completed:false}));
-        try{await sbWrite('/trainee_workout_exercises','POST',copied);}
-        catch(e){if(!/training_day|is_completed/i.test(e.message||''))throw e;await sbWrite('/trainee_workout_exercises','POST',copied.map(x=>{const y={...x};delete y.training_day;delete y.is_completed;return y;}));}
+      if(normalized.length){
+        const copied=normalized.map(({source:x,day,sort_order})=>({workout_plan_id:newPlanId,exercise_id:x.exercise_id,sets:x.sets,reps:x.reps,rest_seconds:x.rest_seconds,notes:x.notes||null,sort_order,training_system:x.training_system||'normal',group_key:x.group_key||null,training_day:day,is_completed:false}));
+        const inserted=await sbWrite('/trainee_workout_exercises','POST',copied);
+        if(!Array.isArray(inserted)||inserted.length!==copied.length)throw new Error('همه حرکات کپی‌شده از پایگاه داده تأیید نشدند.');
       }
       if(same(currentTraineeId(),traineeId)){
         currentWorkoutPlanId=newPlanId;workoutPlanOwnerId=traineeId;
         await window.loadWorkoutForClient();
-        if(same(currentTraineeId(),traineeId))alert('کپی برنامه ساخته شد.');
+        if(same(currentTraineeId(),traineeId))alert('کپی برنامه با حفظ جلسه‌ها و شماره‌گذاری استاندارد ساخته شد.');
       }
     }catch(e){alert('کپی برنامه انجام نشد.\n'+(e.message||String(e)));}
     finally{copyingWorkout=false;}
@@ -15221,7 +15288,7 @@ window.sehResetTurnstile=function(){};
    });
    ensureDay();
  }
- function updateButton(){const b=$('sehAddSessionMovementsBtn');if(b)b.textContent='＋ ذخیره تغییرات '+names[active]+' در برنامه تمرینی';}
+ function updateButton(){const b=$('sehAddSessionMovementsBtn');if(!b)return;const blocked=ambiguousSessionLayouts.has(active)||legacyUnassignedRows;const reason=ambiguousSessionLayouts.has(active)?'چیدمان این جلسه مبهم است؛ ابتدا باید تعیین تکلیف شود.':(legacyUnassignedRows?'حرکات قدیمی بدون برچسب جلسه وجود دارند؛ ابتدا باید تعیین تکلیف شوند.':'');b.textContent='＋ ذخیره تغییرات '+names[active]+' در برنامه تمرینی';b.disabled=!!saveInFlight||blocked;b.title=reason;b.setAttribute('aria-disabled',String(!!saveInFlight||blocked));}
  function rowGroups(rows){
    const map=new Map();
    rows.slice().sort((a,b)=>(Number(a.sort_order)||0)-(Number(b.sort_order)||0)||Number(a.id)-Number(b.id)).forEach(row=>{
@@ -15302,6 +15369,9 @@ window.sehResetTurnstile=function(){};
    checkClient();
    const sessionIndex=active;
    const sessionName=names[sessionIndex];
+   // Hard stop before plan creation, reads, or writes. Ambiguous and unassigned legacy rows are read-only.
+   if(ambiguousSessionLayouts.has(sessionIndex))throw new Error('چیدمان ذخیره‌شده این جلسه مبهم است؛ هیچ تغییری انجام نشد. ابتدا باید ردیف‌های اصلی مشخص شوند.');
+   if(legacyUnassignedRows)throw new Error('این برنامه حرکت‌های قدیمی بدون برچسب جلسه دارد؛ تا تعیین تکلیف همه ردیف‌ها، ذخیره هیچ جلسه‌ای مجاز نیست. هیچ تغییری انجام نشد.');
    capture();ensureDay();
    const traineeId=typeof currentClient!=='undefined'&&currentClient&&currentClient.id!=null?String(currentClient.id):'';
    if(!traineeId)return alert('اول شاگرد را انتخاب کنید.');
