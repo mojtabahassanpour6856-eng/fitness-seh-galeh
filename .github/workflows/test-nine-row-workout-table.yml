@@ -517,7 +517,7 @@ jobs:
                 if (plan) found = found.filter(row => String(row.workout_plan_id) === decodeURIComponent(plan[1]));
                 const day = url.match(/training_day=eq\.([^&]+)/);
                 if (day) found = found.filter(row => String(row.training_day) === decodeURIComponent(day[1]));
-                const id = url.match(/(?:\\?|&)id=eq\.([^&]+)/);
+                const id = url.match(/(?:\?|&)id=eq\.([^&]+)/);
                 if (id) found = found.filter(row => String(row.id) === decodeURIComponent(id[1]));
                 return found;
               };
@@ -529,7 +529,7 @@ jobs:
                   throw new Error('simulated lost POST response after server commit');
                 }
                 if (method === 'DELETE') {
-                  const id = decodeURIComponent((url.match(/(?:\\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                  const id = decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
                   window.__mockSavedRows = window.__mockSavedRows.filter(row => String(row.id) !== id);
                   return [];
                 }
@@ -566,13 +566,13 @@ jobs:
                 if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
                 const day=url.match(/training_day=eq\.([^&]+)/);
                 if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
-                const id=url.match(/(?:\\?|&)id=eq\.([^&]+)/);
+                const id=url.match(/(?:\?|&)id=eq\.([^&]+)/);
                 if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
                 return found;
               };
               window.sbWrite = async (url,method,payload) => {
                 window.__mockWriteCalls.push({url,method,payload});
-                const id=decodeURIComponent((url.match(/(?:\\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                const id=decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
                 if(method==='PATCH'){
                   const row=window.__mockSavedRows.find(row=>String(row.id)===id);
                   if(row)Object.assign(row,payload);
@@ -616,7 +616,7 @@ jobs:
                 if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
                 const day=url.match(/training_day=eq\.([^&]+)/);
                 if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
-                const id=url.match(/(?:\\?|&)id=eq\.([^&]+)/);
+                const id=url.match(/(?:\?|&)id=eq\.([^&]+)/);
                 if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
                 return found;
               };
@@ -628,7 +628,7 @@ jobs:
                   return []; // Simulate PostgREST returning no representation despite commit.
                 }
                 if(method==='DELETE'){
-                  const id=decodeURIComponent((url.match(/(?:\\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                  const id=decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
                   window.__mockSavedRows=window.__mockSavedRows.filter(row=>String(row.id)!==id);
                   return [];
                 }
@@ -663,13 +663,13 @@ jobs:
                 if(plan)found=found.filter(row=>String(row.workout_plan_id)===decodeURIComponent(plan[1]));
                 const day=url.match(/training_day=eq\.([^&]+)/);
                 if(day)found=found.filter(row=>String(row.training_day)===decodeURIComponent(day[1]));
-                const id=url.match(/(?:\\?|&)id=eq\.([^&]+)/);
+                const id=url.match(/(?:\?|&)id=eq\.([^&]+)/);
                 if(id)found=found.filter(row=>String(row.id)===decodeURIComponent(id[1]));
                 return found;
               };
               window.sbWrite = async (url,method,payload) => {
                 window.__mockWriteCalls.push({url,method,payload});
-                const id=decodeURIComponent((url.match(/(?:\\?|&)id=eq\.([^&]+)/)||[])[1]||'');
+                const id=decodeURIComponent((url.match(/(?:\?|&)id=eq\.([^&]+)/)||[])[1]||'');
                 if(method==='PATCH'){
                   const row=window.__mockSavedRows.find(row=>String(row.id)===id);
                   if(row)Object.assign(row,payload);
