@@ -29,9 +29,11 @@ assert.match(save, /const expectedRows=wanted\.flatMap/, 'verification must cove
 
 
 assert.match(save, /if\(ambiguousSessionLayouts\.has\(sessionIndex\)\)throw new Error/, 'ambiguous layouts must be rejected before any plan creation or database write');
-assert.match(save, /if\(legacyUnassignedRows\)throw new Error/, 'unassigned legacy rows must block every session save until explicitly resolved');
+assert.match(save, /if\(legacyPreviewOnly\)throw new Error/, 'an all-unassigned legacy plan must remain read-only until explicitly resolved');
+assert.match(save, /legacyUnassignedRows&&sessionRows\.length===0/, 'mixed legacy plans must block only sessions whose old rows cannot be identified');
 assert.match(planner, /b\.disabled=!!saveInFlight\|\|blocked/, 'the save button must be truly disabled for ambiguous or unassigned layouts');
-assert.match(planner, /const blocked=ambiguousSessionLayouts\.has\(active\)\|\|legacyUnassignedRows/, 'the UI block must reflect both ambiguity states');
+assert.match(planner, /const blocked=ambiguousSessionLayouts\.has\(active\)\|\|legacyPreviewOnly/, 'the UI must disable save for ambiguous sessions and all-unassigned legacy plans');
+assert.match(html, /hasUnassigned&&!dayRows\.length/, 'movement add paths must protect empty sessions when unassigned legacy rows exist');
 
 
 assert.equal((html.match(/if\(system==='giant'&&chosen\.length!==4\)/g) || []).length, 2, 'both legacy and current add paths must require four movements for giant sets');
