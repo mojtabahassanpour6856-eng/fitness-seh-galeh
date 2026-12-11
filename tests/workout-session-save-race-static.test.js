@@ -78,3 +78,11 @@ assert.match(html, /شاگرد یا برنامه هنگام جابه‌جایی 
 assert.match(html, /if\(!day\)\{alert\('ابتدا جلسه تمرینی را مشخص کنید\.'\);return;\}/, 'the current add path must never create an unassigned row');
 
 console.log('PASS: workout session safety, grouped operations, copy numbering, and giant-set consistency checks.');
+
+assert.match(html, /let nextRowIndex=dayRows\.length\?Math\.max\(\.\.\.dayRows\.map\(x=>Math\.floor\(Number\(x\.sort_order\)\/10\)\)\):0/, 'table editor must allocate logical row anchors per training day');
+assert.match(html, /sort_order:rowBaseOrder\+memberIndex/, 'members in a table-created group must share one ten-step row anchor');
+assert.match(html, /group_key:r\.groupKey\|\|null/, 'save verification must include persisted group membership');
+assert.match(html, /String\(row\.group_key\|\|''\)===String\(expected\.group_key\|\|''\)/, 'read-back verification must reject wrong group membership');
+assert.match(html, /const perDay=new Map\(\),payloads=\[\]/, 'legacy copy must number logical groups independently for each session');
+assert.match(html, /sort_order:\(rowIndex\+1\)\*10\+j/, 'legacy copy must use ten-step anchors for every group member');
+assert.match(html, /sourceRows\.some\(row=>!String\(row\.training_day\|\|'\'\)\)/, 'legacy copy must refuse unassigned source rows');
