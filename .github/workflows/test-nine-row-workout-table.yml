@@ -541,6 +541,12 @@ jobs:
 
             // Failure injection: a DELETE commits and then reports an error. The previously
             // deleted row and the uncertain second deletion must both be restored.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
             const deleteRollback = await page.evaluate(async () => {
               eval('currentWorkoutPlanId = 555;');
               const original = [
@@ -590,6 +596,12 @@ jobs:
             assert.equal(deleteRollback.methods.filter(method=>method==='POST').length, 2, 'both deleted rows must be restored through compensating inserts');
 
             // Failure injection: POST commits but returns an incomplete representation.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
             const partialPost = await page.evaluate(async () => {
               eval('currentWorkoutPlanId = 778;');
               window.__mockSavedRows = [];
@@ -627,6 +639,12 @@ jobs:
 
             // Failure injection: compensation itself fails. The UI must issue an explicit
             // critical warning rather than reporting a clean rollback.
+            await rows[0].locator('.w9-system').selectOption('normal');
+            await rows[0].locator('.w9-exercise').selectOption('test-exercise-1');
+            for (let i = 1; i < rows.length; i++) {
+              await rows[i].locator('.w9-system').selectOption('normal');
+              await rows[i].locator('.w9-exercise').selectOption('');
+            }
             const rollbackFailure = await page.evaluate(async () => {
               eval('currentWorkoutPlanId = 556;');
               window.__mockSavedRows = [
