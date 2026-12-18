@@ -11,6 +11,15 @@
 <meta name="theme-color" content="#ffbd16">
 <meta name="description" content="اپلیکیشن فیتنس سه‌قلعه؛ سامانه برنامه‌های تمرینی، غذایی و پیگیری شاگردان">
 <link rel="manifest" href="./manifest.json">
+<script id="seh-pwa-install-prompt-capture-v2">
+(function(){
+  'use strict';
+  window.addEventListener('beforeinstallprompt',function(event){
+    event.preventDefault();
+    window.__sehDeferredInstallPrompt=event;
+  });
+})();
+</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
 *{box-sizing:border-box}
@@ -101,6 +110,19 @@ button:active,.client:active,.meal-card:active,.badge:active{transform:scale(.98
 #sehPhotoCropModal{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.86);display:none;align-items:center;justify-content:center;padding:14px;direction:rtl}
 #sehPhotoCropModal.show{display:flex}#sehPhotoCropModal .seh-crop-panel{width:min(420px,100%);background:#101923;border:1px solid #c7a34b;border-radius:16px;padding:14px;color:#fff}
 #sehPhotoCropModal canvas{display:block;width:min(280px,75vw);height:min(280px,75vw);margin:10px auto;background:#222;border-radius:50%;touch-action:none}#sehPhotoCropModal .seh-crop-actions{display:flex;gap:8px}#sehPhotoCropModal .seh-crop-actions button{flex:1}
+/* PWA install banner — reuses the exact existing app icon from manifest.json. */
+#sehPwaInstallBanner{position:fixed;top:max(8px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(calc(100% - 20px),700px);z-index:2147483001;display:flex;align-items:center;gap:11px;padding:11px 12px;margin:0;border:1px solid #8b6a25;border-radius:14px;background:linear-gradient(135deg,#171f28,#101720);box-shadow:0 5px 18px rgba(0,0,0,.18);direction:rtl}
+#sehPwaInstallBanner[hidden],#sehPwaInstallHelp[hidden]{display:none!important}
+#sehPwaInstallHelp{position:fixed;top:calc(66px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(calc(100% - 20px),700px);z-index:2147483001;padding:10px 12px;border:1px solid #8b6a25;border-radius:12px;background:#101720;color:#f2e7c9;font-size:12px;line-height:1.8;box-shadow:0 5px 18px rgba(0,0,0,.25)}
+#sehPwaInstallBanner .seh-pwa-icon{width:43px;height:43px;flex:0 0 43px;object-fit:contain;border-radius:10px;background:#050a11}
+#sehPwaInstallBanner .seh-pwa-copy{min-width:0;flex:1}
+#sehPwaInstallBanner .seh-pwa-title{font-size:13px;font-weight:800;color:#ffcf55;margin:0 0 4px}
+#sehPwaInstallBanner .seh-pwa-desc{font-size:11px;line-height:1.7;color:#d2d9df;margin:0}
+#sehPwaInstallBanner .seh-pwa-action{width:auto;min-width:104px;margin:0;padding:9px 11px;background:#ffbd16;color:#171717;font-size:12px;white-space:nowrap}
+#sehPwaInstallBanner .seh-pwa-close{width:28px;min-width:28px;height:28px;margin:0;padding:0;background:transparent;border:1px solid #46515b;color:#dce3e9;font-size:18px;line-height:1}
+#sehPwaInstallHelp{margin:-3px 0 12px;padding:10px 12px;border:1px solid #34495c;border-radius:12px;background:#101e2d;color:#e8edf1;font-size:12px;line-height:1.9}
+@media(max-width:520px){#sehPwaInstallBanner{gap:8px;padding:9px}#sehPwaInstallBanner .seh-pwa-icon{width:37px;height:37px;flex-basis:37px}#sehPwaInstallBanner .seh-pwa-action{min-width:88px;padding:9px 8px;font-size:11px}#sehPwaInstallBanner .seh-pwa-desc{font-size:10px}}
+
 </style>
 <style>
 #authScreen{position:fixed;inset:0;background:#050a11;z-index:999;display:flex;align-items:center;justify-content:center;padding:16px;visibility:hidden}
@@ -403,6 +425,16 @@ body.locked{overflow:hidden!important}
 </style>
 </head>
 <body class="locked">
+<div id="sehPwaInstallBanner" hidden role="region" aria-label="نصب اپلیکیشن مربی من">
+  <img class="seh-pwa-icon" src="./icon.svg" alt="آیکون مربی من">
+  <div class="seh-pwa-copy">
+    <p class="seh-pwa-title">مربی من؛ همیشه همراهت</p>
+    <p class="seh-pwa-desc">برای دسترسی سریع‌تر، اپلیکیشن را به صفحه اصلی گوشی اضافه کن.</p>
+  </div>
+  <button type="button" class="seh-pwa-action" id="sehPwaInstallAction">نصب اپلیکیشن</button>
+  <button type="button" class="seh-pwa-close" id="sehPwaInstallDismiss" aria-label="بستن">×</button>
+</div>
+<div id="sehPwaInstallHelp" hidden role="status"></div>
 <div id="authScreen">
   <div class="auth-card">
     <div class="auth-logo">🏋️</div>
@@ -16063,4 +16095,56 @@ window.sehNutritionBuilderBridge={
 </script>
 
 <script type="module" src="./auth-v2/dist/assets/auth-v2.js" onerror="(function(){var a=document.getElementById('authScreen');document.getElementById('seh-auth-first-paint-guard')?.remove();if(a){a.dataset.sehReady='fallback';a.style.visibility='visible';}})()"></script>
+<script id="seh-pwa-install-prompt-v1">
+(function(){
+  'use strict';
+  var banner=document.getElementById('sehPwaInstallBanner');
+  var action=document.getElementById('sehPwaInstallAction');
+  var dismiss=document.getElementById('sehPwaInstallDismiss');
+  var help=document.getElementById('sehPwaInstallHelp');
+  if(!banner||!action||!dismiss||!help)return;
+  var deferredPrompt=window.__sehDeferredInstallPrompt||null;
+  window.__sehDeferredInstallPrompt=null;
+  var dismissedKey='seh-pwa-install-dismissed-v1';
+  var isChrome=/\bChrome\//.test(navigator.userAgent)&&!/(Edg|OPR|SamsungBrowser)\//.test(navigator.userAgent);
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  function isInstalled(){
+    return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||
+      window.navigator.standalone===true;
+  }
+  function wasDismissed(){
+    try{return localStorage.getItem(dismissedKey)==='1';}catch(error){return false;}
+  }
+  function showBanner(){if(!isInstalled()&&!wasDismissed())banner.hidden=false;}
+  function hideBanner(){banner.hidden=true;help.hidden=true;}
+  window.addEventListener('beforeinstallprompt',function(event){
+    event.preventDefault();deferredPrompt=event;action.textContent='نصب اپلیکیشن';showBanner();
+  });
+  window.addEventListener('appinstalled',function(){
+    deferredPrompt=null;hideBanner();
+    try{localStorage.removeItem(dismissedKey);}catch(error){}
+  });
+  action.addEventListener('click',async function(){
+    if(deferredPrompt){
+      var promptEvent=deferredPrompt;deferredPrompt=null;
+      try{
+        promptEvent.prompt();
+        var choice=await promptEvent.userChoice;
+        if(choice&&choice.outcome==='accepted'){hideBanner();return;}
+        action.textContent='تلاش دوباره برای نصب';
+      }catch(error){action.textContent='تلاش دوباره برای نصب';}
+      return;
+    }
+    help.innerHTML=isIOS
+      ?'<strong>نصب در آیفون:</strong> در مرورگر Safari دکمه اشتراک‌گذاری (مربع با فلش رو به بالا) را بزن، سپس «Add to Home Screen» یا «افزودن به صفحه اصلی» را انتخاب کن و در پایان Add را بزن.'
+      :'<strong>افزودن به صفحه اصلی:</strong> منوی سه‌نقطه مرورگر را باز کن و گزینه «Install app»، «نصب برنامه» یا «Add to Home screen / افزودن به صفحه اصلی» را انتخاب کن.';
+    help.hidden=false;
+  });
+  dismiss.addEventListener('click',function(){
+    hideBanner();try{localStorage.setItem(dismissedKey,'1');}catch(error){}
+  });
+  if(isChrome&&!isInstalled()&&!wasDismissed())window.setTimeout(showBanner,1200);
+})();
+</script>
 </body></html>
