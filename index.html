@@ -16119,7 +16119,7 @@ window.sehNutritionBuilderBridge={
   function showBanner(){if(!isInstalled()&&!wasDismissed())banner.hidden=false;}
   function hideBanner(){banner.hidden=true;help.hidden=true;}
   window.addEventListener('beforeinstallprompt',function(event){
-    event.preventDefault();deferredPrompt=event;action.textContent='نصب اپلیکیشن';showBanner();
+    event.preventDefault();deferredPrompt=event;action.textContent='نصب اپلیکیشن';if(isChrome)showBanner();
   });
   window.addEventListener('appinstalled',function(){
     deferredPrompt=null;hideBanner();
