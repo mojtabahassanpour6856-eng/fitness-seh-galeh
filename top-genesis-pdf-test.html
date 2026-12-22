@@ -416,7 +416,7 @@ button.addEventListener("click",async()=>{
    document.getElementById("pngReport").disabled=!approved;
    document.getElementById("shareReport").disabled=!approved;
    document.getElementById("sendToTrainee").disabled=!approved;
-   document.getElementById("approvalState").textContent=approved?"تأیید نهایی ثبت شد؛ می‌توانید گزارش را به پنل پیشرفت شاگرد بفرستید.":"با یک تیک، پنج مورد کنترل کیفیت و محتوای گزارش را تأیید کنید.";
+   document.getElementById("approvalState").textContent=approved?"هر پنج کنترل کیفیت، پیشنهادها و تأیید نهایی ثبت شدند؛ می‌توانید گزارش را ارسال کنید.":"برای فعال‌شدن خروجی، هر پنج معیار کیفیت، هر دو پیشنهاد و تأیید نهایی مربی لازم است.";
   }
   trainingNotes.addEventListener("input",updateApprovalState);
   nutritionNotes.addEventListener("input",updateApprovalState);
