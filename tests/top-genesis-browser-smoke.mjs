@@ -490,8 +490,9 @@ Waist-Hip Ratio (WHO),0.889
   assert.equal(await coverLogo.count(), 1);
   await coverLogo.evaluate(img => img.decode());
   assert.ok(await coverLogo.evaluate(img => img.naturalWidth > 0));
-  assert.equal(await page.locator("[data-review]").count(), 0,
-    "Quality review must be a single coach confirmation, not five separate form controls.");
+  assert.equal(await page.locator("[data-review]").count(), 5,
+    "The coach must review five quality criteria separately.");
+  assert.equal(await page.locator(".quality-check:checked").count(), 0);
   assert.equal(await page.locator("#coachApprove").isDisabled(), false,
     "The single final approval checkbox must be immediately available.");
   assert.ok((await page.locator("#trainingNotes").inputValue()).trim().length > 0,
@@ -501,6 +502,9 @@ Waist-Hip Ratio (WHO),0.889
   assert.equal(await page.locator("#pngReport").isDisabled(), true,
     "Report outputs must remain locked until the coach's single approval.");
   await page.locator("#coachApprove").check();
+  assert.equal(await page.locator("#pngReport").isDisabled(), true,
+    "Final approval alone must not bypass the five quality checks.");
+  await page.locator(".quality-check").check();
   assert.equal(await page.locator("#pngReport").isDisabled(), false);
   assert.equal(await page.locator("#shareReport").isDisabled(), false);
 
