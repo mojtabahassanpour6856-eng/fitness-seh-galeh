@@ -504,7 +504,11 @@ Waist-Hip Ratio (WHO),0.889
   await page.locator("#coachApprove").check();
   assert.equal(await page.locator("#pngReport").isDisabled(), true,
     "Final approval alone must not bypass the five quality checks.");
-  await page.locator(".quality-check").check();
+  const qualityChecks = page.locator(".quality-check");
+  assert.equal(await qualityChecks.count(), 5);
+  for (let i = 0; i < 5; i += 1) {
+    await qualityChecks.nth(i).check();
+  }
   assert.equal(await page.locator("#pngReport").isDisabled(), false);
   assert.equal(await page.locator("#shareReport").isDisabled(), false);
 
